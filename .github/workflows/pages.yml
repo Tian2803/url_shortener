@@ -16,12 +16,15 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      pages: ${{ steps.pages.outcome }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Configurar Pages
         id: pages
         if: github.event_name != 'pull_request'
+        continue-on-error: true  # si Pages aún no está activado, igual se prueba y valida
         uses: actions/configure-pages@v5
 
       - name: Caché de Cargo
@@ -42,13 +45,13 @@ jobs:
         run: cargo run --release --manifest-path generator/Cargo.toml -- --out _site
 
       - name: Subir artefacto
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.build.outputs.pages == 'success'
     needs: build
     runs-on: ubuntu-latest
     permissions:
