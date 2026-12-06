@@ -3,19 +3,32 @@ name: Publicar en GitHub Pages
 on:
   push:
     branches: [dev-sebas]  # rama que publica el sitio; cámbiala a main para producción
+    paths:                 # editar solo el README no gasta una ejecución
+      - 'web/**'
+      - 'links/**'
+      - 'generator/**'
+      - '.github/workflows/pages.yml'
   pull_request:
+    branches: [main, dev-sebas]
+    paths:
+      - 'web/**'
+      - 'links/**'
+      - 'generator/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Si llegan varios commits seguidos, solo se completa el último.
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest   # runner estándar: gratis en repositorios públicos
+    timeout-minutes: 10
     outputs:
       pages: ${{ steps.pages.outcome }}
     steps:
@@ -24,7 +37,7 @@ jobs:
       - name: Configurar Pages
         id: pages
         if: github.event_name != 'pull_request'
-        continue-on-error: true  # si Pages aún no está activado, igual se prueba y valida
+        continue-on-error: true  # si Pages no está activado, igual se prueba y valida
         uses: actions/configure-pages@v5
 
       - name: Caché de Cargo
@@ -33,8 +46,27 @@ jobs:
           path: |
             ~/.cargo/registry
             generator/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('generator/Cargo.toml', 'generator/src/**') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('generator/Cargo.toml', 'generator/Cargo.lock', 'generator/src/**') }}
+          restore-keys: cargo-${{ runner.os }}-
 
+      - name: Hash del código de acceso
+        if: github.event_name != 'pull_request'
+        env:
+          ACCESS_CODE: ${{ secrets.ACCESS_CODE }}
+        run: |
+          if [ -z "$ACCESS_CODE" ]; then
+            echo "::error::Falta el secreto ACCESS_CODE (Settings → Secrets and variables → Actions). No se publica sin código de acceso."
+            exit 1
+          fi
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import hashlib, os, secrets
+          salt = secrets.token_hex(16)
+          iters = 600000
+          h = hashlib.pbkdf2_hmac('sha256', os.environ['ACCESS_CODE'].encode(), salt.encode(), iters).hex()
+          print(f"ACCESS_SALT={salt}\nACCESS_HASH={h}\nACCESS_ITER={iters}")
+          PY
+
+      # Perfil debug: compila una sola vez para las pruebas y el generador (más rápido que --release).
       - name: Pruebas del generador
         run: cargo test --manifest-path generator/Cargo.toml
 
@@ -42,18 +74,20 @@ jobs:
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url || 'https://tian2803.github.io/url_shortener' }}
           LINKS_BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: cargo run --release --manifest-path generator/Cargo.toml -- --out _site
+        run: cargo run --manifest-path generator/Cargo.toml -- --out _site
 
       - name: Subir artefacto
         if: github.event_name != 'pull_request' && steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+          retention-days: 1
 
   deploy:
     if: github.event_name != 'pull_request' && needs.build.outputs.pages == 'success'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       pages: write
       id-token: write

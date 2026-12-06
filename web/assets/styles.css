@@ -102,7 +102,7 @@ h3 { font-size: 1.1rem; margin: 0 0 0.25rem; }
 label, legend { display: block; font-weight: 600; margin-bottom: 0.4rem; }
 fieldset { border: 0; padding: 0; margin: 0 0 1.25rem; min-width: 0; }
 
-input[type="url"], input[type="text"] {
+input[type="url"], input[type="text"], input[type="password"] {
   width: 100%;
   min-height: 48px;
   padding: 0.7rem 0.9rem;
@@ -154,6 +154,9 @@ input[readonly] { background: var(--accent-bg); }
 .btn-secondary { background: var(--accent-bg); color: var(--text); border-color: var(--border); }
 .btn-ghost { background: transparent; color: var(--text); border-color: var(--border); padding: 0.7rem; }
 .btn[hidden] { display: none; }
+
+.gate-text { color: var(--muted); margin: 0 0 1rem; }
+form[hidden] { display: none; }
 
 /* Resultado */
 .result { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }

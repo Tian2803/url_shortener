@@ -51,7 +51,7 @@
   }
   </script>
 </head>
-<body data-repo="{{REPO}}" data-branch="{{BRANCH}}">
+<body data-repo="{{REPO}}" data-branch="{{BRANCH}}" data-access-hash="{{ACCESS_HASH}}" data-access-salt="{{ACCESS_SALT}}" data-access-iter="{{ACCESS_ITER}}">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
   <header class="site-header">
@@ -84,7 +84,18 @@
           <p class="notice notice-error">Activa JavaScript para crear enlaces. Los enlaces cortos ya creados funcionan sin JavaScript.</p>
         </noscript>
 
-        <form id="shorten-form" novalidate>
+        <form id="gate" class="gate" novalidate hidden>
+          <p class="gate-text">Crear enlaces es privado. Escribe el código de acceso para continuar.</p>
+          <div class="field">
+            <label for="access-code">Código de acceso</label>
+            <input id="access-code" name="access-code" type="password" autocomplete="current-password"
+                   required aria-describedby="access-error">
+            <p id="access-error" class="field-error" role="alert" hidden></p>
+          </div>
+          <button type="submit" class="btn btn-primary" id="gate-submit">Entrar</button>
+        </form>
+
+        <form id="shorten-form" novalidate hidden>
           <div class="field">
             <label for="target">URL larga</label>
             <input id="target" name="target" type="url" inputmode="url" autocomplete="url"
