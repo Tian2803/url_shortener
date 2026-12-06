@@ -128,36 +128,167 @@
   }
 
   function saveRecent(item) {
-    const list = [item, ...loadRecent().filter((x) => x.code !== item.code)].slice(0, 10);
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (e) { /* sin almacenamiento */ }
-    renderRecent();
+    const list = [item, ...loadRecent().filter((x) => x.code !== item.code)].slice(0, 20);
+    writeStore(STORAGE_KEY, list);
+    renderLinks();
   }
 
-  function renderRecent() {
-    const list = loadRecent();
-    const ul = $('recent-list');
-    ul.replaceChildren();
-    const visible = list.filter((x) => !x.expires || x.expires > Date.now());
-    for (const item of visible) {
+  // ---- Tus enlaces ------------------------------------------------------
+  // links.json lo genera el build con los enlaces publicados. Se suman los
+  // creados en este dispositivo que todavía no aparecen (pendientes de guardar).
+  const DELETING_KEY = 'shortener:deleting';
+  let published = null; // null = no cargado; [] = vacío
+  const linksList = $('links-list');
+  const linksStatus = $('links-status');
+  const linksSearch = $('links-search');
+
+  function readStore(key, fallback) {
+    try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
+  }
+  function writeStore(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  // Borrados enviados a GitHub en los últimos 10 minutos (aún pueden salir en links.json).
+  function deletingSet() {
+    const now = Date.now();
+    const all = readStore(DELETING_KEY, {});
+    const fresh = Object.fromEntries(Object.entries(all).filter(([, t]) => now - t < 10 * 60 * 1000));
+    writeStore(DELETING_KEY, fresh);
+    return fresh;
+  }
+
+  async function loadPublished() {
+    try {
+      const res = await fetch(BASE + 'links.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.status);
+      published = await res.json();
+    } catch (e) {
+      published = [];
+      linksStatus.textContent = 'No se pudo cargar la lista de enlaces publicados.';
+    }
+    renderLinks();
+  }
+
+  function allLinks() {
+    const now = Date.now();
+    const pub = (published || []).map((l) => ({
+      code: l.code, url: l.url, expires: l.expires ? Date.parse(l.expires) : null, state: 'published'
+    }));
+    const known = new Set(pub.map((l) => l.code));
+    const local = loadRecent()
+      .filter((l) => !known.has(l.code))
+      .map((l) => ({ ...l, state: 'pending' }));
+    const deleting = deletingSet();
+    return [...local, ...pub]
+      .filter((l) => !l.expires || l.expires > now)
+      .map((l) => (deleting[l.code] && l.state === 'published' ? { ...l, state: 'deleting' } : l));
+  }
+
+  function renderLinks() {
+    if (published === null) return;
+    const q = linksSearch.value.trim().toLowerCase();
+    const items = allLinks();
+    const shown = items.filter((l) => !q || l.code.toLowerCase().includes(q) || l.url.toLowerCase().includes(q));
+
+    $('links-count').textContent = items.length ? String(items.length) : '';
+    linksList.replaceChildren();
+    linksStatus.textContent = !items.length
+      ? 'Todavía no hay enlaces.'
+      : !shown.length ? 'Ningún enlace coincide con la búsqueda.' : '';
+
+    for (const item of shown) {
       const li = document.createElement('li');
+      li.className = 'link-row' + (item.state === 'deleting' ? ' is-deleting' : '');
+
+      const main = document.createElement('div');
+      main.className = 'link-main';
       const a = document.createElement('a');
       a.href = BASE + item.code + '/';
+      a.className = 'link-code';
       a.textContent = '/' + item.code;
+      a.target = '_blank';
       a.rel = 'noopener';
-      const span = document.createElement('span');
-      span.className = 'recent-target';
-      span.textContent = item.url;
-      li.append(a, span);
-      if (item.expires) {
-        const exp = document.createElement('span');
-        exp.className = 'recent-expires';
-        exp.textContent = 'Vence ' + dateFmt.format(new Date(item.expires));
-        li.append(exp);
-      }
-      ul.append(li);
+      const dest = document.createElement('span');
+      dest.className = 'link-target';
+      dest.textContent = item.url;
+      dest.title = item.url;
+      const meta = document.createElement('span');
+      meta.className = 'link-meta';
+      const parts = [item.expires ? 'Vence ' + dateFmt.format(new Date(item.expires)) : 'Permanente'];
+      if (item.state === 'pending') parts.push('Pendiente de guardar o publicar');
+      if (item.state === 'deleting') parts.push('Borrado en proceso');
+      meta.textContent = parts.join(' · ');
+      main.append(a, dest, meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'link-actions';
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.className = 'btn btn-small btn-secondary';
+      copy.textContent = 'Copiar';
+      copy.setAttribute('aria-label', `Copiar enlace /${item.code}`);
+      copy.addEventListener('click', async () => {
+        copy.textContent = (await copyText(BASE + item.code + '/')) ? '¡Copiado!' : 'Error';
+        setTimeout(() => { copy.textContent = 'Copiar'; }, 1500);
+      });
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn btn-small btn-danger-outline';
+      del.textContent = 'Borrar';
+      del.disabled = item.state === 'deleting';
+      del.setAttribute('aria-label', `Borrar enlace /${item.code}`);
+      del.addEventListener('click', () => confirmDelete(item, del));
+      actions.append(copy, del);
+
+      li.append(main, actions);
+      linksList.append(li);
     }
-    $('recent').hidden = visible.length === 0;
   }
+
+  // ---- Modal de confirmación ---------------------------------------------
+  const dialog = $('confirm-dialog');
+  let pendingDelete = null;
+  let returnFocus = null;
+
+  function confirmDelete(item, trigger) {
+    pendingDelete = item;
+    returnFocus = trigger;
+    $('confirm-code').textContent = '/' + item.code;
+    $('confirm-target').textContent = item.url;
+    $('confirm-note').textContent = item.state === 'pending'
+      ? 'Este enlace no está publicado. Solo se quitará de la lista de este dispositivo.'
+      : 'Se abrirá GitHub para confirmar el borrado con "Commit changes". El enlace dejará de funcionar en un minuto aproximadamente. No se puede deshacer.';
+    $('confirm-ok').textContent = item.state === 'pending' ? 'Quitar de la lista' : 'Borrar en GitHub';
+    if (typeof dialog.showModal === 'function') {
+      dialog.showModal();
+    } else if (window.confirm(`¿Borrar /${item.code}?`)) {
+      doDelete(item);
+    }
+  }
+
+  function doDelete(item) {
+    if (item.state === 'pending') {
+      writeStore(STORAGE_KEY, loadRecent().filter((l) => l.code !== item.code));
+    } else {
+      window.open(S.buildGithubDeleteUrl({ repo: REPO, branch: BRANCH, code: item.code }), '_blank', 'noopener');
+      writeStore(DELETING_KEY, { ...deletingSet(), [item.code]: Date.now() });
+      writeStore(STORAGE_KEY, loadRecent().filter((l) => l.code !== item.code));
+    }
+    renderLinks();
+  }
+
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue === 'ok' && pendingDelete) doDelete(pendingDelete);
+    pendingDelete = null;
+    if (returnFocus && returnFocus.isConnected) returnFocus.focus();
+  });
+  // Clic fuera del contenido cierra el modal.
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close('cancel');
+  });
+
+  linksSearch.addEventListener('input', renderLinks);
 
   async function copyText(text) {
     try {
@@ -234,5 +365,5 @@
   });
 
   applyMode();
-  renderRecent();
+  loadPublished();
 })();

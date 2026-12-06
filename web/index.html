@@ -63,6 +63,7 @@
       <nav aria-label="Principal">
         <ul class="nav-list">
           <li><a href="#crear">Crear enlace</a></li>
+          <li><a href="#enlaces">Tus enlaces</a></li>
           <li><a href="#como-funciona">Cómo funciona</a></li>
           <li><a href="#preguntas">Preguntas</a></li>
         </ul>
@@ -171,9 +172,17 @@
         </div>
       </div>
 
-      <section class="recent" aria-labelledby="recent-titulo" id="recent" hidden>
-        <h2 id="recent-titulo">Creados en este dispositivo</h2>
-        <ul id="recent-list" class="recent-list"></ul>
+      <section class="links" id="enlaces" aria-labelledby="links-titulo">
+        <div class="links-head">
+          <h2 id="links-titulo">Tus enlaces</h2>
+          <span id="links-count" class="links-count"></span>
+        </div>
+        <div class="field links-search">
+          <label for="links-search" class="visually-hidden">Buscar enlaces</label>
+          <input id="links-search" type="search" placeholder="Buscar por código o destino" autocomplete="off">
+        </div>
+        <p id="links-status" class="field-help" aria-live="polite">Cargando enlaces…</p>
+        <ul id="links-list" class="links-list"></ul>
       </section>
     </section>
 
@@ -215,6 +224,20 @@
       </details>
     </section>
   </main>
+
+  <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title" aria-describedby="confirm-desc">
+    <form method="dialog" class="dialog-body">
+      <h2 id="confirm-title">¿Borrar <span id="confirm-code" class="mono"></span>?</h2>
+      <p id="confirm-desc">
+        Redirige a <span id="confirm-target" class="dialog-target"></span>
+      </p>
+      <p class="dialog-note" id="confirm-note"></p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-secondary" id="confirm-cancel" autofocus>Cancelar</button>
+        <button type="submit" value="ok" class="btn btn-danger" id="confirm-ok">Borrar</button>
+      </div>
+    </form>
+  </dialog>
 
   <footer class="site-footer">
     <div class="wrap">

@@ -11,7 +11,7 @@
   // Rutas que usa el propio sitio y no pueden ser códigos (igual que en Rust).
   const RESERVED = new Set([
     'assets', 'index', 'index.html', '404', '404.html', 'robots.txt',
-    'sitemap.xml', 'manifest.webmanifest', 'favicon.ico', '.nojekyll'
+    'sitemap.xml', 'manifest.webmanifest', 'favicon.ico', '.nojekyll', 'links.json'
   ]);
 
   const ALIAS_RE = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/;
@@ -99,6 +99,11 @@
     return `https://github.com/${repo}/new/${encodeURIComponent(branch)}?${params.toString()}`;
   }
 
+  /** URL de GitHub que pide confirmar el borrado de links/<código>.url. */
+  function buildGithubDeleteUrl({ repo, branch, code }) {
+    return `https://github.com/${repo}/delete/${encodeURIComponent(branch)}/links/${encodeURIComponent(code)}.url`;
+  }
+
   /** Fecha → "2026-12-13T20:00:00Z" (UTC, sin milisegundos), el formato que valida el generador. */
   function toUtcString(date) {
     return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -106,6 +111,7 @@
 
   root.Shortener = {
     toUtcString,
+    buildGithubDeleteUrl,
     randomCode, randomNumericCode, normalizeTargetUrl, validateCode, buildGithubNewFileUrl
   };
 })(self);

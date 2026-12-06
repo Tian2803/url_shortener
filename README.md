@@ -39,6 +39,14 @@ git add links/mi-evento.url && git commit -m "Agregar enlace /mi-evento" && git 
 
 Para cambiar el destino, edita el archivo. Para borrar el enlace, elimina el archivo.
 
+### Ver y borrar enlaces
+
+La sección **Tus enlaces** muestra todos los enlaces publicados, con el destino, el vencimiento, un buscador y botones para **Copiar** y **Borrar**.
+
+- La lista sale de `links.json`, que el generador crea en cada build con los enlaces activos. Es pública, igual que la carpeta `links/` del repositorio.
+- Los enlaces que creaste en este dispositivo y todavía no aparecen publicados salen como *Pendiente de guardar o publicar*.
+- **Borrar** abre un modal de confirmación. Si confirmas, se abre GitHub con el borrado de `links/<código>.url` listo: pulsa **Commit changes** y el enlace deja de funcionar en un minuto aproximadamente. Mientras tanto aparece como *Borrado en proceso*.
+
 ### Duración (enlaces que vencen)
 
 En el formulario eliges **Sin vencimiento**, **1 hora**, **1 día**, **7 días**, **30 días** o una **fecha y hora específica**. El vencimiento queda en una segunda línea del archivo, en UTC:
