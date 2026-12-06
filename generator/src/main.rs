@@ -271,7 +271,7 @@ fn parse_args() -> Result<Config, String> {
         base_url: std::env::var("BASE_URL")
             .unwrap_or_else(|_| "https://tian2803.github.io/url_shortener/".into()),
         repo: std::env::var("GITHUB_REPOSITORY").unwrap_or_else(|_| "Tian2803/url_shortener".into()),
-        branch: std::env::var("LINKS_BRANCH").unwrap_or_else(|_| "dev-sebas".into()),
+        branch: std::env::var("LINKS_BRANCH").unwrap_or_else(|_| "main".into()),
         access_hash: std::env::var("ACCESS_HASH").unwrap_or_default(),
         access_salt: std::env::var("ACCESS_SALT").unwrap_or_default(),
         access_iter: std::env::var("ACCESS_ITER").unwrap_or_else(|_| "600000".into()),

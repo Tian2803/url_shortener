@@ -2,7 +2,7 @@ name: Publicar en GitHub Pages
 
 on:
   push:
-    branches: [dev-sebas]  # rama que publica el sitio; cámbiala a main para producción
+    branches: [main]  # rama de producción que publica el sitio
     paths:                 # editar solo el README no gasta una ejecución
       - 'web/**'
       - 'links/**'

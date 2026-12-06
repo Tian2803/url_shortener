@@ -20,7 +20,7 @@ links/239087.url ──►  generador (Rust)  ──►  _site/239087/index.html
 ```
 
 1. Cada enlace es un archivo `links/<código>.url` que contiene una sola línea: la URL de destino.
-2. En cada push a `dev-sebas`, la Action [`pages.yml`](.github/workflows/pages.yml) hace tres cosas:
+2. En cada push a `main`, la Action [`pages.yml`](.github/workflows/pages.yml) hace tres cosas:
    - corre las pruebas;
    - compila y ejecuta el generador, que valida **todos** los enlaces y crea una página de redirección por código;
    - publica `_site/` en GitHub Pages.
@@ -92,12 +92,12 @@ La página sigue la [Guía de optimización en buscadores de Google](https://dev
 ## Activar GitHub Pages
 
 1. **Settings → Pages → Build and deployment → Source:** elige **GitHub Actions**.
-2. **Settings → Environments → github-pages → Deployment branches:** agrega `dev-sebas`. Por defecto solo se permite la rama principal.
-3. Haz un push a `dev-sebas`, o ejecuta la Action a mano desde la pestaña *Actions*.
+2. **Settings → Environments → github-pages → Deployment branches:** debe permitir `main`.
+3. Haz un push a `main`, o ejecuta la Action a mano desde la pestaña *Actions*.
 
 > GitHub Pages en repositorios **privados** requiere GitHub Pro, Team o Enterprise. Con una cuenta gratuita, el repositorio tiene que ser público. Aun en un repo privado, el sitio publicado es público.
 
-Para pasar a producción, cambia `branches: [dev-sebas]` por `main` en `.github/workflows/pages.yml`. El formulario guarda los enlaces nuevos en la rama que está publicada.
+La rama que publica se define en `branches:` dentro de `.github/workflows/pages.yml`. El formulario guarda los enlaces nuevos en esa misma rama.
 
 ## Desarrollo local
 
@@ -116,5 +116,5 @@ Opciones del generador: `--web`, `--links`, `--out`, `--base-url`, `--repo` y `-
 
 ## Ramas
 
-- `main`: rama estable.
-- `dev-sebas`: desarrollo. Desde aquí se publica GitHub Pages por ahora.
+- `main`: producción. Desde aquí se publica GitHub Pages y se guardan los enlaces.
+- `dev-sebas`: desarrollo. Los cambios se prueban aquí y luego se pasan a `main`.
