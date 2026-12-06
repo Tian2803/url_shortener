@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Enlace no encontrado · Acortador de URL</title>
+  <meta name="robots" content="noindex">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="{{BASE_PATH}}assets/icon.svg" type="image/svg+xml">
+  <script>
+    // Los alias personalizados se guardan en minúsculas: /Mi-Evento → /mi-evento/
+    (function () {
+      var p = location.pathname, lower = p.toLowerCase();
+      if (p !== lower && /^[a-z0-9-]+\/?$/.test(lower.slice("{{BASE_PATH}}".length))) {
+        location.replace(lower + location.search + location.hash);
+      }
+    })();
+  </script>
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem;
+           font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.6;
+           background: #f6f7fb; color: #14172b; text-align: center; }
+    main { max-width: 32rem; }
+    h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 0.5rem; }
+    p { color: #4d5270; margin: 0 0 1.5rem; }
+    a { display: inline-flex; align-items: center; min-height: 48px; padding: 0.7rem 1.2rem;
+        border-radius: 10px; background: #3b3fd8; color: #fff; font-weight: 600; text-decoration: none; }
+    a:focus-visible { outline: 3px solid #ff9e1b; outline-offset: 2px; }
+    @media (prefers-color-scheme: dark) {
+      body { background: #0f1222; color: #eef0fb; } p { color: #b4b8d4; }
+      a { background: #8f93ff; color: #0f1222; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Este enlace no existe</h1>
+    <p>Revisa que el código esté bien escrito. Si lo acabas de crear, espera un minuto a que GitHub Pages lo publique.</p>
+    <a href="{{BASE_PATH}}">Crear un enlace corto</a>
+  </main>
+</body>
+</html>

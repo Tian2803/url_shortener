@@ -1,0 +1,5 @@
+# Google solo lee robots.txt en la raíz del dominio. En un sitio de proyecto
+# (usuario.github.io/repo/) este archivo aplica si usas un dominio propio.
+User-agent: *
+Allow: /
+Sitemap: {{BASE_URL}}sitemap.xml

@@ -1,0 +1,105 @@
+/*
+ * Lógica pura del acortador (sin DOM). En el navegador queda en window.Shortener.
+ * Las mismas reglas se validan otra vez en el build (generator/src/main.rs).
+ */
+(function (root) {
+  'use strict';
+
+  // Sin caracteres ambiguos (0/O, 1/l/I) para que el código se pueda dictar.
+  const RANDOM_ALPHABET = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+  // Rutas que usa el propio sitio y no pueden ser códigos (igual que en Rust).
+  const RESERVED = new Set([
+    'assets', 'index', 'index.html', '404', '404.html', 'robots.txt',
+    'sitemap.xml', 'manifest.webmanifest', 'favicon.ico', '.nojekyll'
+  ]);
+
+  const ALIAS_RE = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/;
+  const NUMERIC_RE = /^[1-9][0-9]{3,11}$/;
+  const RANDOM_RE = /^[A-Za-z0-9]{6}$/;
+
+  function randomInt(max) {
+    const buf = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / max) * max; // evita sesgo de módulo
+    do { root.crypto.getRandomValues(buf); } while (buf[0] >= limit);
+    return buf[0] % max;
+  }
+
+  function randomCode(length = 6) {
+    let out = '';
+    for (let i = 0; i < length; i++) out += RANDOM_ALPHABET[randomInt(RANDOM_ALPHABET.length)];
+    return out;
+  }
+
+  // El primer dígito nunca es 0 para que el código no pierda dígitos en hojas de cálculo.
+  function randomNumericCode(length = 6) {
+    let out = String(1 + randomInt(9));
+    for (let i = 1; i < length; i++) out += String(randomInt(10));
+    return out;
+  }
+
+  /** Normaliza la URL de destino. Devuelve { ok, url } o { ok:false, error }. */
+  function normalizeTargetUrl(input, siteHost) {
+    let value = String(input || '').trim();
+    if (!value) return { ok: false, error: 'Escribe la URL que quieres acortar.' };
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(value)) value = 'https://' + value;
+
+    let url;
+    try { url = new URL(value); } catch (e) {
+      return { ok: false, error: 'Esa URL no es válida. Ejemplo: https://ejemplo.com/pagina' };
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return { ok: false, error: 'Solo se permiten enlaces http:// o https://.' };
+    }
+    if (!url.hostname.includes('.') && url.hostname !== 'localhost') {
+      return { ok: false, error: 'Falta el dominio. Ejemplo: https://ejemplo.com' };
+    }
+    if (url.username || url.password) {
+      return { ok: false, error: 'La URL no puede incluir usuario o contraseña.' };
+    }
+    if (siteHost && url.hostname.toLowerCase() === siteHost.toLowerCase()) {
+      return { ok: false, error: 'No puedes acortar un enlace de este mismo acortador.' };
+    }
+    if (url.href.length > 2000) {
+      return { ok: false, error: 'La URL es demasiado larga (máximo 2000 caracteres).' };
+    }
+    return { ok: true, url: url.href };
+  }
+
+  /** Valida el código según el modo: 'random' | 'custom' | 'numeric'. */
+  function validateCode(mode, rawCode) {
+    let code = String(rawCode || '').trim();
+    if (mode === 'custom') code = code.toLowerCase();
+    if (!code) return { ok: false, error: 'Escribe un código.' };
+    if (RESERVED.has(code.toLowerCase())) {
+      return { ok: false, error: `“${code}” está reservado por el sitio. Elige otro.` };
+    }
+    if (mode === 'numeric' && !NUMERIC_RE.test(code)) {
+      return { ok: false, error: 'Usa de 4 a 12 dígitos, sin empezar por 0.' };
+    }
+    if (mode === 'custom' && !ALIAS_RE.test(code)) {
+      return { ok: false, error: 'Usa hasta 50 letras minúsculas, números o guiones (sin guion al inicio ni al final).' };
+    }
+    if (mode === 'random' && !RANDOM_RE.test(code)) {
+      return { ok: false, error: 'Código aleatorio no válido. Genera otro.' };
+    }
+    return { ok: true, code };
+  }
+
+  /**
+   * URL del editor de "nuevo archivo" de GitHub ya relleno con links/<código>.url.
+   * Al confirmar el commit, la Action compila el sitio con Rust y lo publica.
+   */
+  function buildGithubNewFileUrl({ repo, branch, code, url }) {
+    const params = new URLSearchParams({
+      filename: `links/${code}.url`,
+      value: url + '\n',
+      message: `Agregar enlace corto /${code}`
+    });
+    return `https://github.com/${repo}/new/${encodeURIComponent(branch)}?${params.toString()}`;
+  }
+
+  root.Shortener = {
+    randomCode, randomNumericCode, normalizeTargetUrl, validateCode, buildGithubNewFileUrl
+  };
+})(self);

@@ -1,0 +1,63 @@
+name: Publicar en GitHub Pages
+
+on:
+  push:
+    branches: [dev-sebas]  # rama que publica el sitio; cámbiala a main para producción
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Pages
+        id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+
+      - name: Caché de Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            generator/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('generator/Cargo.toml', 'generator/src/**') }}
+
+      - name: Pruebas del generador
+        run: cargo test --manifest-path generator/Cargo.toml
+
+      - name: Validar enlaces y generar el sitio
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url || 'https://tian2803.github.io/url_shortener' }}
+          LINKS_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: cargo run --release --manifest-path generator/Cargo.toml -- --out _site
+
+      - name: Subir artefacto
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Desplegar
+        id: deployment
+        uses: actions/deploy-pages@v4

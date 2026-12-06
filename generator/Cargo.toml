@@ -1,0 +1,11 @@
+[package]
+name = "shortener-gen"
+version = "0.1.0"
+edition = "2021"
+description = "Valida los enlaces de links/ y genera el sitio estático para GitHub Pages"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3

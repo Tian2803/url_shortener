@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+
+  <title>Acortador de URL: enlaces cortos, personalizados o numéricos</title>
+  <meta name="description" content="Acorta cualquier enlace gratis. Genera un código aleatorio, elige un alias personalizado o usa un código numérico como 239087. Sin anuncios y sin rastreo.">
+  <link rel="canonical" href="{{BASE_URL}}">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+
+  <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1222" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icon-192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_CO">
+  <meta property="og:site_name" content="Acortador de URL">
+  <meta property="og:title" content="Acortador de URL: enlaces cortos, personalizados o numéricos">
+  <meta property="og:description" content="Genera un enlace corto aleatorio, con alias personalizado o con un código numérico.">
+  <meta property="og:url" content="{{BASE_URL}}">
+  <meta property="og:image" content="{{BASE_URL}}assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Acortador de URL: de un enlace largo a uno corto">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="assets/core.js" defer></script>
+  <script src="assets/app.js" defer></script>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Acortador de URL",
+    "url": "{{BASE_URL}}",
+    "description": "Acorta enlaces con un código aleatorio, un alias personalizado o un código numérico.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Cualquiera (navegador web)",
+    "inLanguage": "es",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body data-repo="{{REPO}}" data-branch="{{BRANCH}}">
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="Acortador de URL, inicio">
+        <img src="assets/icon.svg" width="32" height="32" alt="">
+        <span>Acortador</span>
+      </a>
+      <nav aria-label="Principal">
+        <ul class="nav-list">
+          <li><a href="#crear">Crear enlace</a></li>
+          <li><a href="#como-funciona">Cómo funciona</a></li>
+          <li><a href="#preguntas">Preguntas</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="contenido">
+    <section class="hero wrap" aria-labelledby="titulo">
+      <h1 id="titulo">Acorta tus enlaces en segundos</h1>
+      <p class="lead">Convierte una URL larga en un enlace corto. Elige un código aleatorio, un alias que recuerdes o un código numérico como <strong>239087</strong>.</p>
+    </section>
+
+    <section id="crear" class="wrap" aria-labelledby="crear-titulo">
+      <div class="card">
+        <h2 id="crear-titulo" class="visually-hidden">Crear un enlace corto</h2>
+
+        <noscript>
+          <p class="notice notice-error">Activa JavaScript para crear enlaces. Los enlaces cortos ya creados funcionan sin JavaScript.</p>
+        </noscript>
+
+        <form id="shorten-form" novalidate>
+          <div class="field">
+            <label for="target">URL larga</label>
+            <input id="target" name="target" type="url" inputmode="url" autocomplete="url"
+                   placeholder="https://ejemplo.com/una/ruta/muy/larga" required
+                   aria-describedby="target-error">
+            <p id="target-error" class="field-error" role="alert" hidden></p>
+          </div>
+
+          <fieldset class="field modes">
+            <legend>Tipo de enlace</legend>
+            <div class="mode-options">
+              <label class="mode">
+                <input type="radio" name="mode" value="random" checked>
+                <span class="mode-box">
+                  <span class="mode-title">Aleatorio</span>
+                  <span class="mode-example">/aZ7kq3</span>
+                </span>
+              </label>
+              <label class="mode">
+                <input type="radio" name="mode" value="custom">
+                <span class="mode-box">
+                  <span class="mode-title">Personalizado</span>
+                  <span class="mode-example">/mi-evento</span>
+                </span>
+              </label>
+              <label class="mode">
+                <input type="radio" name="mode" value="numeric">
+                <span class="mode-box">
+                  <span class="mode-title">Código numérico</span>
+                  <span class="mode-example">/239087</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="field">
+            <label for="code" id="code-label">Código</label>
+            <div class="code-row">
+              <span class="code-prefix" id="code-prefix" aria-hidden="true">/</span>
+              <input id="code" name="code" type="text" autocomplete="off" autocapitalize="none"
+                     spellcheck="false" maxlength="50" aria-describedby="code-help code-error">
+              <button type="button" id="regenerate" class="btn btn-ghost" aria-label="Generar otro código">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 5V2L8 6l4 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg>
+              </button>
+            </div>
+            <p id="code-help" class="field-help">Se genera automáticamente. Puedes pedir otro.</p>
+            <p id="code-error" class="field-error" role="alert" hidden></p>
+          </div>
+
+          <button type="submit" class="btn btn-primary" id="submit">Acortar enlace</button>
+        </form>
+
+        <div id="result" class="result" aria-live="polite" hidden>
+          <p class="result-label" tabindex="-1">Tu enlace corto</p>
+          <div class="result-row">
+            <output id="short-url" class="short-url" for="target code"></output>
+            <button type="button" id="copy" class="btn btn-secondary">Copiar</button>
+          </div>
+          <ol class="result-steps">
+            <li>Abre GitHub y pulsa <strong>Commit changes</strong> para guardar el enlace.</li>
+            <li>Espera alrededor de un minuto a que GitHub Pages publique el cambio.</li>
+          </ol>
+          <a id="github-link" class="btn btn-primary" href="#" target="_blank" rel="noopener">Guardar en GitHub</a>
+          <p class="field-help">Necesitas permiso de escritura en el repositorio.</p>
+        </div>
+      </div>
+
+      <section class="recent" aria-labelledby="recent-titulo" id="recent" hidden>
+        <h2 id="recent-titulo">Creados en este dispositivo</h2>
+        <ul id="recent-list" class="recent-list"></ul>
+      </section>
+    </section>
+
+    <section id="como-funciona" class="wrap info" aria-labelledby="como-titulo">
+      <h2 id="como-titulo">Cómo funciona</h2>
+      <ol class="steps">
+        <li>
+          <h3>Pega tu URL</h3>
+          <p>Acepta cualquier enlace <code>http</code> o <code>https</code>. Si olvidas el <code>https://</code>, se agrega solo.</p>
+        </li>
+        <li>
+          <h3>Elige el código</h3>
+          <p>Aleatorio de 6 caracteres, un alias en minúsculas con guiones o un código de 4 a 12 dígitos. Se comprueba que no esté en uso.</p>
+        </li>
+        <li>
+          <h3>Guárdalo en GitHub</h3>
+          <p>Confirmas el cambio en GitHub y el sitio se vuelve a publicar en GitHub Pages. Cada enlace redirige al destino al instante.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section id="preguntas" class="wrap info" aria-labelledby="faq-titulo">
+      <h2 id="faq-titulo">Preguntas frecuentes</h2>
+      <details>
+        <summary>¿Los enlaces caducan?</summary>
+        <p>No. Un enlace existe mientras su archivo esté en el repositorio.</p>
+      </details>
+      <details>
+        <summary>¿Puedo cambiar el destino de un enlace?</summary>
+        <p>Sí. Edita el archivo <code>links/&lt;código&gt;.url</code> en GitHub. Al guardar, el sitio se vuelve a publicar solo.</p>
+      </details>
+      <details>
+        <summary>¿Se registran los clics?</summary>
+        <p>No. El sitio no usa cookies, analíticas ni rastreadores.</p>
+      </details>
+      <details>
+        <summary>¿Por qué no funciona el enlace justo después de crearlo?</summary>
+        <p>GitHub Pages tarda alrededor de un minuto en publicar cada cambio.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Publicado con GitHub Pages · Sin cookies ni rastreo</p>
+    </div>
+  </footer>
+</body>
+</html>
