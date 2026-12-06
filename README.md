@@ -85,7 +85,7 @@ La página sigue la [Guía de optimización en buscadores de Google](https://dev
 - **Móvil:** `viewport`, diseño responsive, botones y campos de al menos 48 px.
 - **Accesibilidad:** etiquetas en todos los campos, `fieldset`/`legend`, errores con `role="alert"`, resultado con `aria-live`, enlace "Saltar al contenido", foco visible, contraste AA, `prefers-reduced-motion` y modo oscuro.
 - **Seguridad:** Content-Security-Policy, solo se aceptan destinos `http(s)` (se bloquea `javascript:`), escape de HTML/JS en las redirecciones y doble validación (navegador y build).
-- **Compartir:** Open Graph y Twitter Card con imagen de 1200×630, `manifest.webmanifest` e íconos (incluido el *maskable*).
+- **Compartir:** Open Graph y Twitter Card con imagen de 1200×630, `manifest.webmanifest` e íconos con esquinas redondeadas.
 
 > Nota: en un sitio de proyecto (`usuario.github.io/repo/`) Google solo lee el `robots.txt` de la raíz del dominio. El sitemap se puede enviar en Search Console.
 
