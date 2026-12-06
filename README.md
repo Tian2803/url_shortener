@@ -39,6 +39,20 @@ git add links/mi-evento.url && git commit -m "Agregar enlace /mi-evento" && git 
 
 Para cambiar el destino, edita el archivo. Para borrar el enlace, elimina el archivo.
 
+### Duración (enlaces que vencen)
+
+En el formulario eliges **Sin vencimiento**, **1 hora**, **1 día**, **7 días**, **30 días** o una **fecha y hora específica**. El vencimiento queda en una segunda línea del archivo, en UTC:
+
+```
+https://ejemplo.com/app.apk
+expira=2026-12-13T20:00:00Z
+```
+
+- **Al vencer**, la página del enlace deja de redirigir en ese mismo momento y muestra "Este enlace ya venció". La hora se revisa en el navegador.
+- **Cada hora**, una tarea programada de la Action borra del repositorio los archivos vencidos y vuelve a publicar el sitio. Si no venció nada, termina en segundos sin publicar.
+- Los builds también omiten los enlaces vencidos que aún no se hayan borrado.
+- GitHub pausa las tareas programadas si el repositorio pasa 60 días sin actividad. Si eso pasa, actívala de nuevo en *Actions*.
+
 ## Consumo de GitHub Actions
 
 - En repositorios **públicos**, los runners estándar (`ubuntu-latest`) son gratis y no consumen minutos. En privados se descuentan de la cuota del plan.
@@ -46,6 +60,7 @@ Para cambiar el destino, edita el archivo. Para borrar el enlace, elimina el arc
 - `concurrency` cancela la ejecución anterior si llegan varios commits seguidos.
 - Usa caché de Cargo y compila una sola vez en modo debug, así una ejecución tarda menos de un minuto.
 - Tiene `timeout-minutes` (10 y 5) para que una ejecución trabada no siga corriendo.
+- La limpieza de cada hora solo compila y publica cuando de verdad borró algún enlace.
 - El artefacto se borra al día siguiente (`retention-days: 1`) para no ocupar almacenamiento.
 - Los PR de forks solo validan, no despliegan. Además, GitHub pide aprobación para ejecutar workflows de colaboradores nuevos.
 
@@ -101,7 +116,7 @@ cargo run --release --manifest-path generator/Cargo.toml -- \
 python3 -m http.server 8000 -d /tmp/srv
 ```
 
-Opciones del generador: `--web`, `--links`, `--out`, `--base-url`, `--repo` y `--branch`. También acepta las variables `BASE_URL`, `GITHUB_REPOSITORY` y `LINKS_BRANCH`.
+Opciones del generador: `--web`, `--links`, `--out`, `--base-url`, `--repo`, `--branch` y `--prune-only` (solo borra los enlaces vencidos). También acepta las variables `BASE_URL`, `GITHUB_REPOSITORY` y `LINKS_BRANCH`.
 
 ## Ramas
 

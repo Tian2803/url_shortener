@@ -102,7 +102,7 @@ h3 { font-size: 1.1rem; margin: 0 0 0.25rem; }
 label, legend { display: block; font-weight: 600; margin-bottom: 0.4rem; }
 fieldset { border: 0; padding: 0; margin: 0 0 1.25rem; min-width: 0; }
 
-input[type="url"], input[type="text"] {
+input[type="url"], input[type="text"], input[type="datetime-local"], select {
   width: 100%;
   min-height: 48px;
   padding: 0.7rem 0.9rem;
@@ -115,6 +115,15 @@ input[type="url"], input[type="text"] {
 input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; border-color: var(--primary); }
 input[aria-invalid="true"] { border-color: var(--error); }
 input[readonly] { background: var(--accent-bg); }
+
+select { appearance: none; cursor: pointer; padding-right: 2.5rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 1.15rem) 50%, calc(100% - 0.8rem) 50%;
+  background-size: 0.35rem 0.35rem; background-repeat: no-repeat; }
+.expires-wrap { margin-top: 0.6rem; }
+.expires-wrap[hidden] { display: none; }
+.expires-note { font-weight: 600; margin: 0.75rem 0 0; }
+.recent-expires { color: var(--muted); font-size: 0.85rem; flex-basis: 100%; }
 
 .field-help { color: var(--muted); font-size: 0.9rem; margin: 0.4rem 0 0; }
 .field-error { color: var(--error); font-size: 0.9rem; font-weight: 600; margin: 0.4rem 0 0; }

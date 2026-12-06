@@ -16,29 +16,27 @@ on:
       - 'generator/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'   # cada hora: borra los enlaces vencidos (corre sobre main)
 
 permissions:
   contents: read
 
 # Si llegan varios commits seguidos, solo se completa el último.
 concurrency:
-  group: pages-${{ github.ref }}
+  group: pages-${{ github.event_name == 'schedule' && 'limpieza' || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest   # runner estándar: gratis en repositorios públicos
     timeout-minutes: 10
+    permissions:
+      contents: write        # para que la limpieza pueda borrar archivos vencidos
     outputs:
       pages: ${{ steps.pages.outcome }}
     steps:
       - uses: actions/checkout@v4
-
-      - name: Configurar Pages
-        id: pages
-        if: github.event_name != 'pull_request'
-        continue-on-error: true  # si Pages no está activado, igual se prueba y valida
-        uses: actions/configure-pages@v5
 
       - name: Caché de Cargo
         uses: actions/cache@v4
@@ -49,11 +47,37 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('generator/Cargo.toml', 'generator/Cargo.lock', 'generator/src/**') }}
           restore-keys: cargo-${{ runner.os }}-
 
+      - name: Borrar enlaces vencidos
+        id: prune
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          cargo run -q --manifest-path generator/Cargo.toml -- --prune-only
+          if [ -n "$(git status --porcelain links)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A links
+            git commit -q -m "Borrar enlaces vencidos"
+            git pull -q --rebase origin "${GITHUB_REF_NAME}"
+            git push -q origin "HEAD:${GITHUB_REF_NAME}"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # En la ejecución programada, si no venció nada, termina aquí (casi sin costo).
+      - name: Configurar Pages
+        id: pages
+        if: github.event_name != 'pull_request' && (github.event_name != 'schedule' || steps.prune.outputs.changed == 'true')
+        continue-on-error: true  # si Pages no está activado, igual se prueba y valida
+        uses: actions/configure-pages@v5
+
       # Perfil debug: compila una sola vez para las pruebas y el generador (más rápido que --release).
       - name: Pruebas del generador
+        if: github.event_name != 'schedule' || steps.prune.outputs.changed == 'true'
         run: cargo test --manifest-path generator/Cargo.toml
 
       - name: Validar enlaces y generar el sitio
+        if: github.event_name != 'schedule' || steps.prune.outputs.changed == 'true'
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url || 'https://tian2803.github.io/url_shortener' }}
           LINKS_BRANCH: ${{ github.head_ref || github.ref_name }}

@@ -134,6 +134,24 @@
             <p id="code-error" class="field-error" role="alert" hidden></p>
           </div>
 
+          <div class="field">
+            <label for="duration">Duración</label>
+            <select id="duration" name="duration" aria-describedby="duration-help">
+              <option value="0" selected>Sin vencimiento</option>
+              <option value="3600">1 hora</option>
+              <option value="86400">1 día</option>
+              <option value="604800">7 días</option>
+              <option value="2592000">30 días</option>
+              <option value="custom">Fecha y hora específica…</option>
+            </select>
+            <div id="expires-wrap" class="expires-wrap" hidden>
+              <label for="expires-at" class="visually-hidden">Vence el</label>
+              <input id="expires-at" name="expires-at" type="datetime-local" aria-describedby="expires-error">
+              <p id="expires-error" class="field-error" role="alert" hidden></p>
+            </div>
+            <p id="duration-help" class="field-help">Al vencer, el enlace deja de redirigir y se borra solo.</p>
+          </div>
+
           <button type="submit" class="btn btn-primary" id="submit">Acortar enlace</button>
         </form>
 
@@ -143,6 +161,7 @@
             <output id="short-url" class="short-url" for="target code"></output>
             <button type="button" id="copy" class="btn btn-secondary">Copiar</button>
           </div>
+          <p id="expires-note" class="expires-note" hidden></p>
           <ol class="result-steps">
             <li>Abre GitHub y pulsa <strong>Commit changes</strong> para guardar el enlace.</li>
             <li>Espera alrededor de un minuto a que GitHub Pages publique el cambio.</li>
@@ -180,7 +199,7 @@
       <h2 id="faq-titulo">Preguntas frecuentes</h2>
       <details>
         <summary>¿Los enlaces caducan?</summary>
-        <p>No. Un enlace existe mientras su archivo esté en el repositorio.</p>
+        <p>Solo si eliges una duración. Al vencer, el enlace deja de redirigir de inmediato y una tarea automática lo borra del repositorio en menos de una hora. Sin duración, dura para siempre.</p>
       </details>
       <details>
         <summary>¿Puedo cambiar el destino de un enlace?</summary>

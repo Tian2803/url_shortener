@@ -15,6 +15,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Rutas que usa el propio sitio y no pueden ser códigos.
 const RESERVED: &[&str] = &[
@@ -42,6 +43,73 @@ struct Config {
     base_url: String,
     repo: String,
     branch: String,
+    /// Solo borra de links/ los enlaces vencidos y termina (lo usa la tarea programada).
+    prune_only: bool,
+}
+
+/// Un enlace leído de links/<código>.url.
+#[derive(Debug, Clone, PartialEq)]
+struct Link {
+    target: String,
+    /// Vencimiento en segundos Unix (UTC), si tiene.
+    expires: Option<i64>,
+}
+
+impl Link {
+    fn is_expired(&self, now: i64) -> bool {
+        self.expires.is_some_and(|e| now >= e)
+    }
+}
+
+/// Días desde 1970-01-01 para una fecha civil (algoritmo de Howard Hinnant).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// "2026-12-13T20:00:00Z" o "2026-12-13T20:00Z" → segundos Unix. Solo UTC.
+fn parse_utc(s: &str) -> Option<i64> {
+    let s = s.strip_suffix('Z')?;
+    let (date, time) = s.split_once('T')?;
+    let mut d = date.split('-').map(|p| p.parse::<i64>().ok());
+    let (y, mo, da) = (d.next()??, d.next()??, d.next()??);
+    if d.next().is_some() || !(1..=12).contains(&mo) || !(1..=31).contains(&da) {
+        return None;
+    }
+    let mut t = time.split(':').map(|p| p.parse::<i64>().ok());
+    let (h, mi) = (t.next()??, t.next()??);
+    let se = t.next().map_or(Some(0), |v| v)?;
+    if t.next().is_some() || h > 23 || mi > 59 || se > 59 {
+        return None;
+    }
+    Some(days_from_civil(y, mo, da) * 86_400 + h * 3600 + mi * 60 + se)
+}
+
+/// Contenido del archivo: la URL en la primera línea y, opcional, `expira=<fecha UTC>`.
+fn parse_link_file(content: &str) -> Result<(String, Option<i64>), String> {
+    let mut lines = content.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let target = lines.next().ok_or("el archivo está vacío")?.to_string();
+    let mut expires = None;
+    for line in lines {
+        match line.split_once('=') {
+            Some(("expira", v)) => {
+                expires = Some(parse_utc(v.trim()).ok_or(format!(
+                    "fecha \"{v}\" no válida (usa el formato 2026-12-13T20:00:00Z)"
+                ))?)
+            }
+            _ => return Err(format!("línea no reconocida: \"{line}\"")),
+        }
+    }
+    Ok((target, expires))
+}
+
+fn now_unix() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
 
 #[derive(Debug, PartialEq)]
@@ -155,8 +223,35 @@ fn js_string(s: &str) -> String {
 /// Página de redirección. Google trata el meta refresh instantáneo como una
 /// redirección permanente; el canonical apunta al destino y `noindex` evita
 /// que el enlace corto aparezca en los resultados.
-fn redirect_html(code: &str, target: &str) -> String {
+fn redirect_html(code: &str, link: &Link) -> String {
+    let target = link.target.as_str();
     let attr = escape_html(target);
+    if let Some(exp) = link.expires {
+        // Con vencimiento: el script revisa la hora exacta. Sin JavaScript se
+        // usa el meta refresh; la tarea programada borra el enlace al vencer.
+        return format!(
+            "<!doctype html>\n\
+<html lang=\"es\">\n\
+<head>\n\
+<meta charset=\"utf-8\">\n\
+<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
+<title>Redirigiendo…</title>\n\
+<meta name=\"robots\" content=\"noindex, nofollow\">\n\
+<meta name=\"shortener:code\" content=\"{code}\">\n\
+<meta name=\"shortener:expires\" content=\"{exp}\">\n\
+<link rel=\"canonical\" href=\"{attr}\">\n\
+<noscript><meta http-equiv=\"refresh\" content=\"0; url={attr}\"></noscript>\n\
+</head>\n\
+<body style=\"font-family:system-ui,sans-serif;text-align:center;padding:2rem\">\n\
+<p id=\"m\">Redirigiendo a <a href=\"{attr}\">{attr}</a></p>\n\
+<script>if(Date.now()>={ms}){{document.title=\"Enlace vencido\";document.getElementById(\"m\").textContent=\"Este enlace ya venció.\";}}else{{location.replace({js});}}</script>\n\
+</body>\n\
+</html>\n",
+            code = escape_html(code),
+            ms = exp * 1000,
+            js = js_string(target),
+        );
+    }
     format!(
         "<!doctype html>\n\
 <html lang=\"es\">\n\
@@ -180,7 +275,7 @@ fn redirect_html(code: &str, target: &str) -> String {
 }
 
 /// Lee y valida todos los enlaces. Devuelve código → URL, o la lista de errores.
-fn load_links(dir: &Path, site_host: &str) -> Result<BTreeMap<String, String>, Vec<String>> {
+fn load_links(dir: &Path, site_host: &str) -> Result<BTreeMap<String, Link>, Vec<String>> {
     let mut links = BTreeMap::new();
     let mut errors = Vec::new();
     let mut seen_lower: HashMap<String, String> = HashMap::new();
@@ -208,8 +303,14 @@ fn load_links(dir: &Path, site_host: &str) -> Result<BTreeMap<String, String>, V
                 continue;
             }
         };
-        let target = content.trim();
-        let result = validate_code(code).and_then(|_| validate_url(target, site_host));
+        let (target, expires) = match parse_link_file(&content) {
+            Ok(v) => v,
+            Err(e) => {
+                errors.push(format!("links/{name}: {e}"));
+                continue;
+            }
+        };
+        let result = validate_code(code).and_then(|_| validate_url(&target, site_host));
         if let Err(e) = result {
             errors.push(format!("links/{name}: {e}"));
             continue;
@@ -220,7 +321,7 @@ fn load_links(dir: &Path, site_host: &str) -> Result<BTreeMap<String, String>, V
             ));
             continue;
         }
-        links.insert(code.to_string(), target.to_string());
+        links.insert(code.to_string(), Link { target, expires });
     }
 
     if errors.is_empty() { Ok(links) } else { Err(errors) }
@@ -265,6 +366,7 @@ fn parse_args() -> Result<Config, String> {
             .unwrap_or_else(|_| "https://tian2803.github.io/url_shortener/".into()),
         repo: std::env::var("GITHUB_REPOSITORY").unwrap_or_else(|_| "Tian2803/url_shortener".into()),
         branch: std::env::var("LINKS_BRANCH").unwrap_or_else(|_| "main".into()),
+        prune_only: false,
     };
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
@@ -276,9 +378,10 @@ fn parse_args() -> Result<Config, String> {
             "--base-url" => cfg.base_url = value()?,
             "--repo" => cfg.repo = value()?,
             "--branch" => cfg.branch = value()?,
+            "--prune-only" => cfg.prune_only = true,
             "-h" | "--help" => {
                 return Err("uso: shortener-gen [--web DIR] [--links DIR] [--out DIR] \
-                            [--base-url URL] [--repo DUEÑO/REPO] [--branch RAMA]"
+                            [--base-url URL] [--repo DUEÑO/REPO] [--branch RAMA] [--prune-only]"
                     .into())
             }
             other => return Err(format!("opción desconocida: {other}")),
@@ -314,27 +417,47 @@ fn run() -> Result<(), String> {
         msg
     })?;
 
+    let now = now_unix();
+
+    if cfg.prune_only {
+        let mut removed = 0;
+        for code in links.iter().filter(|(_, l)| l.is_expired(now)).map(|(c, _)| c) {
+            let path = cfg.links.join(format!("{code}.url"));
+            fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            println!("Borrado {} (venció)", path.display());
+            removed += 1;
+        }
+        println!("{removed} enlace(s) vencido(s) borrado(s).");
+        return Ok(());
+    }
+
     if cfg.out.exists() {
         fs::remove_dir_all(&cfg.out).map_err(|e| format!("{}: {e}", cfg.out.display()))?;
     }
     let files = copy_web(&cfg.web, &cfg.out, &cfg, &base_path)
         .map_err(|e| format!("copiando {}: {e}", cfg.web.display()))?;
 
-    for (code, target) in &links {
+    let mut expired = 0;
+    for (code, link) in &links {
+        if link.is_expired(now) {
+            expired += 1;
+            continue;
+        }
         let dir = cfg.out.join(code);
         if dir.exists() {
             return Err(format!("el código \"{code}\" choca con un archivo de web/"));
         }
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        fs::write(dir.join("index.html"), redirect_html(code, target)).map_err(|e| e.to_string())?;
+        fs::write(dir.join("index.html"), redirect_html(code, link)).map_err(|e| e.to_string())?;
     }
     fs::write(cfg.out.join(".nojekyll"), "").map_err(|e| e.to_string())?;
 
     println!(
-        "Sitio generado en {}: {} archivos estáticos y {} enlaces (base {}).",
+        "Sitio generado en {}: {} archivos estáticos, {} enlaces y {} vencidos omitidos (base {}).",
         cfg.out.display(),
         files,
-        links.len(),
+        links.len() - expired,
+        expired,
         cfg.base_url
     );
     Ok(())
@@ -381,8 +504,34 @@ mod tests {
     }
 
     #[test]
+    fn dates() {
+        assert_eq!(parse_utc("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(parse_utc("2026-12-13T20:00:00Z"), Some(1_797_192_000));
+        assert_eq!(parse_utc("2024-02-29T12:30Z"), Some(1_709_209_800));
+        for bad in ["2026-12-13T20:00:00", "2026-13-01T00:00Z", "ayer", "2026-12-13 20:00Z"] {
+            assert_eq!(parse_utc(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn link_files() {
+        assert_eq!(parse_link_file("https://a.com\n"), Ok(("https://a.com".into(), None)));
+        assert_eq!(
+            parse_link_file("https://a.com\nexpira=1970-01-01T00:01:00Z\n"),
+            Ok(("https://a.com".into(), Some(60)))
+        );
+        assert!(parse_link_file("https://a.com\notra=1").is_err());
+        assert!(parse_link_file("https://a.com\nexpira=mañana").is_err());
+        let l = Link { target: "https://a.com".into(), expires: Some(100) };
+        assert!(!l.is_expired(99) && l.is_expired(100));
+        let html = redirect_html("x", &l);
+        assert!(html.contains("Date.now()>=100000") && html.contains("<noscript><meta http-equiv"));
+    }
+
+    #[test]
     fn redirect_is_escaped() {
-        let html = redirect_html("abc", "https://e.com/?q=\"</script><x>&y");
+        let link = Link { target: "https://e.com/?q=\"</script><x>&y".into(), expires: None };
+        let html = redirect_html("abc", &link);
         assert!(!html.contains("</script><x>"));
         assert!(html.contains("&quot;&lt;/script&gt;&lt;x&gt;&amp;y"));
         assert!(html.contains("\\u003c/script\\u003e"));

@@ -90,16 +90,22 @@
    * URL del editor de "nuevo archivo" de GitHub ya relleno con links/<código>.url.
    * Al confirmar el commit, la Action compila el sitio con Rust y lo publica.
    */
-  function buildGithubNewFileUrl({ repo, branch, code, url }) {
+  function buildGithubNewFileUrl({ repo, branch, code, url, expires }) {
     const params = new URLSearchParams({
       filename: `links/${code}.url`,
-      value: url + '\n',
+      value: url + '\n' + (expires ? `expira=${expires}\n` : ''),
       message: `Agregar enlace corto /${code}`
     });
     return `https://github.com/${repo}/new/${encodeURIComponent(branch)}?${params.toString()}`;
   }
 
+  /** Fecha → "2026-12-13T20:00:00Z" (UTC, sin milisegundos), el formato que valida el generador. */
+  function toUtcString(date) {
+    return date.toISOString().replace(/\.\d{3}Z$/, 'Z');
+  }
+
   root.Shortener = {
+    toUtcString,
     randomCode, randomNumericCode, normalizeTargetUrl, validateCode, buildGithubNewFileUrl
   };
 })(self);
