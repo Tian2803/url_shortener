@@ -66,6 +66,31 @@
     return { ok: true, url: url.href };
   }
 
+  /**
+   * Convierte enlaces de "ver archivo" en descarga directa, para que el enlace
+   * corto descargue de inmediato (útil en Downloader / Fire TV).
+   * Devuelve { url, service } con service = null si no hubo cambio.
+   */
+  function toDirectDownload(href) {
+    let u;
+    try { u = new URL(href); } catch (e) { return { url: href, service: null }; }
+    const host = u.hostname.toLowerCase();
+
+    if (host === 'drive.google.com' || host === 'docs.google.com') {
+      const m = /\/file\/d\/([A-Za-z0-9_-]{10,})/.exec(u.pathname);
+      const id = m ? m[1] : (/^\/(open|uc)$/.test(u.pathname) ? u.searchParams.get('id') : null);
+      if (id && /^[A-Za-z0-9_-]{10,}$/.test(id)) {
+        // confirm=t evita la página de "no se pudo analizar en busca de virus" en archivos grandes.
+        return { url: `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`, service: 'Google Drive' };
+      }
+    }
+    if ((host === 'www.dropbox.com' || host === 'dropbox.com') && u.searchParams.get('dl') !== '1') {
+      u.searchParams.set('dl', '1');
+      return { url: u.href, service: 'Dropbox' };
+    }
+    return { url: u.href, service: null };
+  }
+
   /** Valida el código según el modo: 'random' | 'custom' | 'numeric'. */
   function validateCode(mode, rawCode) {
     let code = String(rawCode || '').trim();
@@ -129,6 +154,7 @@
 
   root.Shortener = {
     toUtcString,
+    toDirectDownload,
     linkFileContent,
     parseLinkFile,
     buildGithubDeleteUrl,

@@ -98,6 +98,10 @@
                    placeholder="https://ejemplo.com/una/ruta/muy/larga" required
                    aria-describedby="target-error">
             <p id="target-error" class="field-error" role="alert" hidden></p>
+            <label class="check">
+              <input type="checkbox" id="direct-download" checked>
+              <span>Descarga directa para enlaces de Google Drive y Dropbox</span>
+            </label>
           </div>
 
           <fieldset class="field modes">
@@ -169,6 +173,7 @@
             <button type="button" id="copy" class="btn btn-secondary">Copiar</button>
           </div>
           <p id="expires-note" class="expires-note" hidden></p>
+          <p id="direct-note" class="field-help" hidden></p>
           <div id="result-direct" hidden>
             <p class="result-ok">✓ Guardado. El enlace ya funciona.</p>
             <a id="open-link" class="btn btn-primary" href="#" target="_blank" rel="noopener">Abrir enlace</a>

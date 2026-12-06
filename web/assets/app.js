@@ -474,6 +474,12 @@
     if (!u.ok) { target.focus(); return; }
     if (!c.ok) { code.focus(); return; }
     if (!x.ok) { expiresAt.focus(); return; }
+    let directService = null;
+    if ($('direct-download').checked) {
+      const d = S.toDirectDownload(u.url);
+      u.url = d.url;
+      directService = d.service;
+    }
     // Se redondea al minuto para que el archivo quede legible.
     const expDate = x.date ? new Date(Math.ceil(x.date.getTime() / 60000) * 60000) : null;
     target.value = u.url;
@@ -519,6 +525,8 @@
     $('result-manual').hidden = saved;
     $('open-link').href = link;
     githubLink.href = S.buildGithubNewFileUrl({ repo: REPO, branch: BRANCH, code: c.code, url: u.url, expires });
+    $('direct-note').hidden = !directService;
+    $('direct-note').textContent = directService ? `Convertido a descarga directa de ${directService}.` : '';
     expiresNote.hidden = !expDate;
     expiresNote.textContent = expDate ? `Vence el ${dateFmt.format(expDate)}.` : '';
     copyBtn.textContent = 'Copiar';

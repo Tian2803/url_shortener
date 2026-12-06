@@ -167,6 +167,9 @@ select { appearance: none; cursor: pointer; padding-right: 2.5rem;
 .btn-ghost { background: transparent; color: var(--text); border-color: var(--border); padding: 0.7rem; }
 .btn[hidden] { display: none; }
 
+.check { display: flex; align-items: flex-start; gap: 0.55rem; margin: 0.7rem 0 0; font-weight: 400; font-size: 0.92rem; color: var(--muted); cursor: pointer; }
+.check input { width: 1.15rem; height: 1.15rem; margin: 0.15rem 0 0; accent-color: var(--primary); flex: none; }
+
 /* Conexión con GitHub */
 .gh-bar {
   display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;

@@ -40,6 +40,10 @@ El token se guarda **solo en ese navegador** (`localStorage`) y solo puede edita
 
 **Sin conectar:** la página abre GitHub con el archivo listo y tú confirmas con **Commit changes**.
 
+### Descarga directa
+
+Si la URL es de **Google Drive** (`/file/d/…/view` u `open?id=…`) o de **Dropbox** (`dl=0`), la página la convierte en un enlace de descarga directa. Así el enlace corto descarga el archivo en lugar de abrir la vista previa, algo útil en Downloader o Fire TV. Se puede desactivar con la casilla debajo del campo de la URL.
+
 ### Funciona al instante
 
 GitHub Pages tarda alrededor de un minuto en publicar cada cambio. Mientras tanto, la página `404.html` lee `links/<código>.url` directamente del repositorio (`raw.githubusercontent.com`) y redirige. Cuando Pages termina de publicar, el enlace ya tiene su propia página de redirección.
