@@ -3,17 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Enlace no encontrado · Acortador de URL</title>
+  <title>Abriendo enlace… · Acortador de URL</title>
   <meta name="robots" content="noindex">
   <meta name="color-scheme" content="light dark">
   <link rel="icon" href="{{BASE_PATH}}assets/icon.svg" type="image/svg+xml">
   <script>
-    // Los alias personalizados se guardan en minúsculas: /Mi-Evento → /mi-evento/
+    // GitHub Pages tarda ~1 minuto en publicar un enlace nuevo. Mientras tanto,
+    // esta página lo lee directo del repositorio y redirige al instante.
     (function () {
-      var p = location.pathname, lower = p.toLowerCase();
-      if (p !== lower && /^[a-z0-9-]+\/?$/.test(lower.slice("{{BASE_PATH}}".length))) {
-        location.replace(lower + location.search + location.hash);
+      var BASE_PATH = "{{BASE_PATH}}", REPO = "{{REPO}}", BRANCH = "{{BRANCH}}";
+      var path = location.pathname;
+      var rest = path.indexOf(BASE_PATH) === 0 ? path.slice(BASE_PATH.length) : path.replace(/^\//, '');
+      var code = rest.replace(/\/+$/, '');
+
+      function notFound() {
+        document.documentElement.className = 'not-found';
+        document.title = 'Enlace no encontrado · Acortador de URL';
       }
+      if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,48}[A-Za-z0-9])?$/.test(code)) { notFound(); return; }
+
+      function tryCode(c) {
+        var url = 'https://raw.githubusercontent.com/' + REPO + '/' + encodeURIComponent(BRANCH) +
+                  '/links/' + c + '.url?t=' + Date.now();
+        return fetch(url, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; });
+      }
+
+      function go(text) {
+        if (!text) return false;
+        var lines = text.split('\n').map(function (l) { return l.trim(); })
+                        .filter(function (l) { return l && l.charAt(0) !== '#'; });
+        var target = lines[0], expires = null;
+        for (var i = 1; i < lines.length; i++) {
+          var m = /^expira=(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)$/.exec(lines[i]);
+          if (!m) return false;
+          expires = Date.parse(m[1]);
+        }
+        try { var u = new URL(target); } catch (e) { return false; }
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+        if (expires !== null && Date.now() >= expires) return false;
+        location.replace(u.href);
+        return true;
+      }
+
+      tryCode(code)
+        .then(function (t) {
+          if (go(t)) return true;
+          // Los alias personalizados se guardan en minúsculas.
+          var lower = code.toLowerCase();
+          return lower !== code ? tryCode(lower).then(go) : false;
+        })
+        .then(function (ok) { if (!ok) notFound(); })
+        .catch(notFound);
     })();
   </script>
   <style>
@@ -27,6 +67,9 @@
     a { display: inline-flex; align-items: center; min-height: 48px; padding: 0.7rem 1.2rem;
         border-radius: 10px; background: #3b3fd8; color: #fff; font-weight: 600; text-decoration: none; }
     a:focus-visible { outline: 3px solid #ff9e1b; outline-offset: 2px; }
+    .missing, .not-found .loading { display: none; }
+    .not-found .missing { display: block; }
+    .loading p { margin: 0; }
     @media (prefers-color-scheme: dark) {
       body { background: #0f1222; color: #eef0fb; } p { color: #b4b8d4; }
       a { background: #8f93ff; color: #0f1222; }
@@ -35,9 +78,13 @@
 </head>
 <body>
   <main>
-    <h1>Este enlace no existe</h1>
-    <p>Revisa que el código esté bien escrito. Si lo acabas de crear, espera un minuto a que GitHub Pages lo publique.</p>
-    <a href="{{BASE_PATH}}">Crear un enlace corto</a>
+    <div class="loading"><p>Abriendo enlace…</p></div>
+    <div class="missing">
+      <h1>Este enlace no existe</h1>
+      <p>Revisa que el código esté bien escrito, o puede que ya haya vencido o se haya borrado.</p>
+      <a href="{{BASE_PATH}}">Crear un enlace corto</a>
+    </div>
+    <noscript><p>Activa JavaScript o espera un minuto a que el enlace se publique.</p></noscript>
   </main>
 </body>
 </html>

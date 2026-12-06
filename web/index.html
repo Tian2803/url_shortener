@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; manifest-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
 
   <title>Acortador de URL: enlaces cortos, personalizados o numéricos</title>
@@ -85,6 +85,12 @@
           <p class="notice notice-error">Activa JavaScript para crear enlaces. Los enlaces cortos ya creados funcionan sin JavaScript.</p>
         </noscript>
 
+        <div class="gh-bar" id="gh-bar">
+          <span class="gh-dot" id="gh-dot" aria-hidden="true"></span>
+          <span id="gh-status">Sin conectar: cada enlace se confirma en GitHub.</span>
+          <button type="button" class="btn btn-small btn-secondary" id="gh-connect">Conectar GitHub</button>
+        </div>
+
         <form id="shorten-form" novalidate>
           <div class="field">
             <label for="target">URL larga</label>
@@ -163,12 +169,18 @@
             <button type="button" id="copy" class="btn btn-secondary">Copiar</button>
           </div>
           <p id="expires-note" class="expires-note" hidden></p>
-          <ol class="result-steps">
-            <li>Abre GitHub y pulsa <strong>Commit changes</strong> para guardar el enlace.</li>
-            <li>Espera alrededor de un minuto a que GitHub Pages publique el cambio.</li>
-          </ol>
-          <a id="github-link" class="btn btn-primary" href="#" target="_blank" rel="noopener">Guardar en GitHub</a>
-          <p class="field-help">Necesitas permiso de escritura en el repositorio.</p>
+          <div id="result-direct" hidden>
+            <p class="result-ok">✓ Guardado. El enlace ya funciona.</p>
+            <a id="open-link" class="btn btn-primary" href="#" target="_blank" rel="noopener">Abrir enlace</a>
+          </div>
+          <div id="result-manual">
+            <ol class="result-steps">
+              <li>Abre GitHub y pulsa <strong>Commit changes</strong> para guardar el enlace.</li>
+              <li>El enlace funciona en cuanto guardes el cambio.</li>
+            </ol>
+            <a id="github-link" class="btn btn-primary" href="#" target="_blank" rel="noopener">Guardar en GitHub</a>
+            <p class="field-help">Conecta GitHub arriba para guardar con un solo toque.</p>
+          </div>
         </div>
       </div>
 
@@ -212,15 +224,15 @@
       </details>
       <details>
         <summary>¿Puedo cambiar el destino de un enlace?</summary>
-        <p>Sí. Edita el archivo <code>links/&lt;código&gt;.url</code> en GitHub. Al guardar, el sitio se vuelve a publicar solo.</p>
+        <p>Sí. Edita el archivo <code>links/&lt;código&gt;.url</code> en GitHub. El cambio se aplica al guardarlo.</p>
       </details>
       <details>
         <summary>¿Se registran los clics?</summary>
         <p>No. El sitio no usa cookies, analíticas ni rastreadores.</p>
       </details>
       <details>
-        <summary>¿Por qué no funciona el enlace justo después de crearlo?</summary>
-        <p>GitHub Pages tarda alrededor de un minuto en publicar cada cambio.</p>
+        <summary>¿Funciona apenas lo creo?</summary>
+        <p>Sí. Mientras GitHub Pages publica el cambio (alrededor de un minuto), el enlace se lee directo del repositorio y redirige igual.</p>
       </details>
     </section>
   </main>
@@ -235,6 +247,28 @@
       <div class="dialog-actions">
         <button type="submit" value="cancel" class="btn btn-secondary" id="confirm-cancel" autofocus>Cancelar</button>
         <button type="submit" value="ok" class="btn btn-danger" id="confirm-ok">Borrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="token-dialog" class="dialog" aria-labelledby="token-title">
+    <form method="dialog" class="dialog-body" id="token-form" novalidate>
+      <h2 id="token-title">Conectar GitHub</h2>
+      <p>Con un token, la página guarda y borra enlaces directamente, sin pasar por GitHub cada vez.</p>
+      <ol class="token-steps">
+        <li><a id="token-create" href="#" target="_blank" rel="noopener">Crea un token en GitHub</a> (se abre con los permisos listos).</li>
+        <li>En <strong>Repository access</strong> elige <strong>Only select repositories</strong> y marca <span class="mono" id="token-repo"></span>.</li>
+        <li>Pulsa <strong>Generate token</strong>, cópialo y pégalo aquí.</li>
+      </ol>
+      <div class="field">
+        <label for="token-input">Token</label>
+        <input id="token-input" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" aria-describedby="token-error token-help">
+        <p id="token-error" class="field-error" role="alert" hidden></p>
+        <p id="token-help" class="field-help">Se guarda solo en este navegador. Solo permite editar el contenido de este repositorio.</p>
+      </div>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn btn-secondary" formnovalidate>Cancelar</button>
+        <button type="button" class="btn btn-primary" id="token-save">Conectar</button>
       </div>
     </form>
   </dialog>

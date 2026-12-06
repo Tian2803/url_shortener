@@ -93,10 +93,28 @@
   function buildGithubNewFileUrl({ repo, branch, code, url, expires }) {
     const params = new URLSearchParams({
       filename: `links/${code}.url`,
-      value: url + '\n' + (expires ? `expira=${expires}\n` : ''),
+      value: linkFileContent(url, expires),
       message: `Agregar enlace corto /${code}`
     });
     return `https://github.com/${repo}/new/${encodeURIComponent(branch)}?${params.toString()}`;
+  }
+
+  /** Contenido de links/<código>.url: la URL y, opcional, la línea expira=. */
+  function linkFileContent(url, expires) {
+    return url + '\n' + (expires ? `expira=${expires}\n` : '');
+  }
+
+  /** Lee el contenido de un .url (para la redirección instantánea del 404). */
+  function parseLinkFile(text) {
+    const lines = String(text).split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+    if (!lines.length) return null;
+    let expires = null;
+    for (const line of lines.slice(1)) {
+      const m = /^expira=(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?Z)$/.exec(line);
+      if (!m) return null;
+      expires = Date.parse(m[1]);
+    }
+    return { url: lines[0], expires };
   }
 
   /** URL de GitHub que pide confirmar el borrado de links/<código>.url. */
@@ -111,6 +129,8 @@
 
   root.Shortener = {
     toUtcString,
+    linkFileContent,
+    parseLinkFile,
     buildGithubDeleteUrl,
     randomCode, randomNumericCode, normalizeTargetUrl, validateCode, buildGithubNewFileUrl
   };

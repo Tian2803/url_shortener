@@ -28,7 +28,21 @@ links/239087.url ──►  generador (Rust)  ──►  _site/239087/index.html
 
 ### Crear un enlace
 
-**Desde la página:** pega la URL, elige el tipo de código y pulsa *Acortar enlace*. La página comprueba que el código esté libre y abre GitHub con el archivo `links/<código>.url` ya relleno. Pulsa **Commit changes** y en más o menos un minuto el enlace queda activo. Necesitas permiso de escritura en el repositorio.
+**Desde la página, con GitHub conectado (recomendado):** pega la URL, elige el código y la duración y pulsa *Acortar enlace*. La página guarda `links/<código>.url` directamente con la API de GitHub y el enlace **funciona al instante**.
+
+Para conectar, pulsa **Conectar GitHub** en la página:
+
+1. Abre el enlace *Crea un token en GitHub*. El formulario del token se abre con el nombre, 90 días de duración y el permiso **Contents: Read and write** ya puestos.
+2. En **Repository access** elige **Only select repositories → url_shortener**.
+3. Genera el token, pégalo en la página y pulsa **Conectar**. La página verifica que tenga permiso de escritura.
+
+El token se guarda **solo en ese navegador** (`localStorage`) y solo puede editar archivos de este repositorio. Para quitarlo, pulsa **Desconectar**. También puedes revocarlo en GitHub → Settings → Developer settings.
+
+**Sin conectar:** la página abre GitHub con el archivo listo y tú confirmas con **Commit changes**.
+
+### Funciona al instante
+
+GitHub Pages tarda alrededor de un minuto en publicar cada cambio. Mientras tanto, la página `404.html` lee `links/<código>.url` directamente del repositorio (`raw.githubusercontent.com`) y redirige. Cuando Pages termina de publicar, el enlace ya tiene su propia página de redirección.
 
 **A mano:**
 
@@ -45,7 +59,7 @@ La sección **Tus enlaces** muestra todos los enlaces publicados, con el destino
 
 - La lista sale de `links.json`, que el generador crea en cada build con los enlaces activos. Es pública, igual que la carpeta `links/` del repositorio.
 - Los enlaces que creaste en este dispositivo y todavía no aparecen publicados salen como *Pendiente de guardar o publicar*.
-- **Borrar** abre un modal de confirmación. Si confirmas, se abre GitHub con el borrado de `links/<código>.url` listo: pulsa **Commit changes** y el enlace deja de funcionar en un minuto aproximadamente. Mientras tanto aparece como *Borrado en proceso*.
+- **Borrar** abre un modal de confirmación. Con GitHub conectado, el archivo se borra en ese momento. Sin conectar, se abre GitHub con el borrado listo para confirmar con **Commit changes**. La página publicada del enlace desaparece en el siguiente despliegue, en un minuto aproximadamente.
 
 ### Duración (enlaces que vencen)
 

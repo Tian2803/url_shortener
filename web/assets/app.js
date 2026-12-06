@@ -59,6 +59,108 @@
   }
 
 
+  // ---- Conexión con GitHub (API) -------------------------------------------
+  // Con un token fine-grained (Contents: read & write solo en este repo) la página
+  // crea y borra links/<código>.url directamente. El token vive solo en este navegador.
+  const TOKEN_KEY = 'shortener:token';
+  const API = 'https://api.github.com';
+
+  function getToken() {
+    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+  }
+  function setToken(t) {
+    try { t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY); } catch (e) { /* sin almacenamiento */ }
+  }
+
+  async function gh(path, { method = 'GET', body, token = getToken() } = {}) {
+    const res = await fetch(API + path, {
+      method,
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+        ...(body ? { 'Content-Type': 'application/json' } : {})
+      },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* sin cuerpo */ }
+    return { status: res.status, ok: res.ok, data };
+  }
+
+  const filePath = (c) => `/repos/${REPO}/contents/links/${encodeURIComponent(c)}.url`;
+
+  function toBase64(text) {
+    let bin = '';
+    for (const b of new TextEncoder().encode(text)) bin += String.fromCharCode(b);
+    return btoa(bin);
+  }
+
+  function apiError(r) {
+    if (r.status === 401) return 'El token no es válido o venció. Vuelve a conectar GitHub.';
+    if (r.status === 403 || r.status === 404) return 'El token no tiene permiso de escritura en este repositorio.';
+    return (r.data && r.data.message) || `GitHub respondió ${r.status}.`;
+  }
+
+  async function verifyToken(token) {
+    const r = await gh(`/repos/${REPO}`, { token });
+    if (!r.ok) return { ok: false, error: apiError(r) };
+    if (!r.data.permissions || !r.data.permissions.push) {
+      return { ok: false, error: 'El token no tiene permiso Contents: Read and write en este repositorio.' };
+    }
+    return { ok: true };
+  }
+
+  function renderGhBar() {
+    const on = !!getToken();
+    $('gh-dot').classList.toggle('is-on', on);
+    $('gh-status').textContent = on
+      ? 'GitHub conectado: los enlaces se guardan al instante.'
+      : 'Sin conectar: cada enlace se confirma en GitHub.';
+    $('gh-connect').textContent = on ? 'Desconectar' : 'Conectar GitHub';
+  }
+
+  const tokenDialog = $('token-dialog');
+  $('token-repo').textContent = REPO.split('/')[1];
+  $('token-create').href = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({
+    name: 'Acortador de URL',
+    description: 'Crear y borrar enlaces desde ' + new URL(BASE).host,
+    target_name: REPO.split('/')[0],
+    expires_in: '90',
+    contents: 'write'
+  });
+
+  $('gh-connect').addEventListener('click', () => {
+    if (getToken()) {
+      setToken('');
+      renderGhBar();
+      return;
+    }
+    $('token-input').value = '';
+    showError($('token-input'), $('token-error'), '');
+    tokenDialog.showModal();
+  });
+
+  $('token-save').addEventListener('click', async () => {
+    const input = $('token-input');
+    const btn = $('token-save');
+    const t = input.value.trim();
+    if (!t) { showError(input, $('token-error'), 'Pega el token.'); input.focus(); return; }
+    btn.disabled = true;
+    btn.textContent = 'Verificando…';
+    let v;
+    try { v = await verifyToken(t); } catch (e) { v = { ok: false, error: 'No se pudo conectar con GitHub.' }; }
+    btn.disabled = false;
+    btn.textContent = 'Conectar';
+    if (!v.ok) { showError(input, $('token-error'), v.error); input.focus(); return; }
+    setToken(t);
+    input.value = '';
+    tokenDialog.close('ok');
+    renderGhBar();
+  });
+  tokenDialog.addEventListener('click', (e) => { if (e.target === tokenDialog) tokenDialog.close('cancel'); });
+
   const MODES = {
     random: {
       label: 'Código aleatorio',
@@ -113,6 +215,13 @@
 
   /** true = libre, false = en uso, null = no se pudo comprobar. */
   async function isAvailable(c) {
+    if (getToken()) {
+      try {
+        const r = await gh(filePath(c) + '?ref=' + encodeURIComponent(BRANCH));
+        if (r.status === 404) return true;
+        if (r.ok) return false;
+      } catch (e) { /* se intenta con Pages */ }
+    }
     try {
       const res = await fetch(BASE + encodeURIComponent(c) + '/', { method: 'HEAD', cache: 'no-store' });
       if (res.status === 404) return true;
@@ -178,7 +287,7 @@
     const known = new Set(pub.map((l) => l.code));
     const local = loadRecent()
       .filter((l) => !known.has(l.code))
-      .map((l) => ({ ...l, state: 'pending' }));
+      .map((l) => ({ ...l, state: l.saved ? 'saved' : 'pending' }));
     const deleting = deletingSet();
     return [...local, ...pub]
       .filter((l) => !l.expires || l.expires > now)
@@ -193,9 +302,10 @@
 
     $('links-count').textContent = items.length ? String(items.length) : '';
     linksList.replaceChildren();
-    linksStatus.textContent = !items.length
+    const msg = !items.length
       ? 'Todavía no hay enlaces.'
       : !shown.length ? 'Ningún enlace coincide con la búsqueda.' : '';
+    linksStatus.textContent = msg;
 
     for (const item of shown) {
       const li = document.createElement('li');
@@ -216,7 +326,8 @@
       const meta = document.createElement('span');
       meta.className = 'link-meta';
       const parts = [item.expires ? 'Vence ' + dateFmt.format(new Date(item.expires)) : 'Permanente'];
-      if (item.state === 'pending') parts.push('Pendiente de guardar o publicar');
+      if (item.state === 'pending') parts.push('Pendiente de guardar');
+      if (item.state === 'saved') parts.push('Guardado · ya funciona');
       if (item.state === 'deleting') parts.push('Borrado en proceso');
       meta.textContent = parts.join(' · ');
       main.append(a, dest, meta);
@@ -256,10 +367,13 @@
     returnFocus = trigger;
     $('confirm-code').textContent = '/' + item.code;
     $('confirm-target').textContent = item.url;
+    const direct = !!getToken();
     $('confirm-note').textContent = item.state === 'pending'
-      ? 'Este enlace no está publicado. Solo se quitará de la lista de este dispositivo.'
-      : 'Se abrirá GitHub para confirmar el borrado con "Commit changes". El enlace dejará de funcionar en un minuto aproximadamente. No se puede deshacer.';
-    $('confirm-ok').textContent = item.state === 'pending' ? 'Quitar de la lista' : 'Borrar en GitHub';
+      ? 'Este enlace no está guardado. Solo se quitará de la lista de este dispositivo.'
+      : direct
+        ? 'El enlace se borrará del repositorio ahora mismo. No se puede deshacer.'
+        : 'Se abrirá GitHub para confirmar el borrado con "Commit changes". No se puede deshacer.';
+    $('confirm-ok').textContent = item.state === 'pending' ? 'Quitar de la lista' : direct ? 'Borrar' : 'Borrar en GitHub';
     if (typeof dialog.showModal === 'function') {
       dialog.showModal();
     } else if (window.confirm(`¿Borrar /${item.code}?`)) {
@@ -267,15 +381,45 @@
     }
   }
 
-  function doDelete(item) {
+  async function deleteViaApi(c) {
+    const ref = '?ref=' + encodeURIComponent(BRANCH);
+    const cur = await gh(filePath(c) + ref);
+    if (cur.status === 404) return { ok: true }; // ya no existe
+    if (!cur.ok) return { ok: false, error: apiError(cur) };
+    const r = await gh(filePath(c), {
+      method: 'DELETE',
+      body: { message: `Borrar enlace corto /${c}`, sha: cur.data.sha, branch: BRANCH }
+    });
+    return r.ok ? { ok: true } : { ok: false, error: apiError(r) };
+  }
+
+  async function doDelete(item) {
+    let notice = '';
+    const forget = () => writeStore(STORAGE_KEY, loadRecent().filter((l) => l.code !== item.code));
     if (item.state === 'pending') {
-      writeStore(STORAGE_KEY, loadRecent().filter((l) => l.code !== item.code));
+      forget();
+    } else if (getToken()) {
+      writeStore(DELETING_KEY, { ...deletingSet(), [item.code]: Date.now() });
+      renderLinks();
+      let r;
+      try { r = await deleteViaApi(item.code); } catch (e) { r = { ok: false, error: 'No se pudo conectar con GitHub.' }; }
+      if (r.ok) {
+        forget();
+        published = (published || []).filter((l) => l.code !== item.code);
+        notice = `/${item.code} borrado.`;
+      } else {
+        const d = deletingSet();
+        delete d[item.code];
+        writeStore(DELETING_KEY, d);
+        notice = 'No se pudo borrar: ' + r.error;
+      }
     } else {
       window.open(S.buildGithubDeleteUrl({ repo: REPO, branch: BRANCH, code: item.code }), '_blank', 'noopener');
       writeStore(DELETING_KEY, { ...deletingSet(), [item.code]: Date.now() });
-      writeStore(STORAGE_KEY, loadRecent().filter((l) => l.code !== item.code));
+      forget();
     }
     renderLinks();
+    if (notice) linksStatus.textContent = notice;
   }
 
   dialog.addEventListener('close', () => {
@@ -334,36 +478,61 @@
     const expDate = x.date ? new Date(Math.ceil(x.date.getTime() / 60000) * 60000) : null;
     target.value = u.url;
 
+    const expires = expDate ? S.toUtcString(expDate) : null;
+    const direct = !!getToken();
     submit.disabled = true;
-    submit.textContent = 'Comprobando…';
-    const free = await isAvailable(c.code);
+    submit.textContent = direct ? 'Guardando…' : 'Comprobando…';
+
+    let saved = false;
+    let error = '';
+    if (direct) {
+      try {
+        const r = await gh(filePath(c.code), {
+          method: 'PUT',
+          body: {
+            message: `Agregar enlace corto /${c.code}`,
+            content: toBase64(S.linkFileContent(u.url, expires)),
+            branch: BRANCH
+          }
+        });
+        if (r.ok) saved = true;
+        else if (r.status === 422) error = `“${c.code}” ya está en uso. Elige otro.`;
+        else error = apiError(r);
+      } catch (err) {
+        error = 'No se pudo conectar con GitHub.';
+      }
+    } else if ((await isAvailable(c.code)) === false) {
+      error = `“${c.code}” ya está en uso. Elige otro.`;
+    }
     submit.disabled = false;
     submit.textContent = 'Acortar enlace';
 
-    if (free === false) {
-      showError(code, $('code-error'), `“${c.code}” ya está en uso. Elige otro.`);
+    if (error) {
+      showError(code, $('code-error'), error);
       code.focus();
       return;
     }
 
     const link = BASE + c.code + '/';
     shortUrl.textContent = link;
-    githubLink.href = S.buildGithubNewFileUrl({
-      repo: REPO, branch: BRANCH, code: c.code, url: u.url,
-      expires: expDate ? S.toUtcString(expDate) : null
-    });
+    $('result-direct').hidden = !saved;
+    $('result-manual').hidden = saved;
+    $('open-link').href = link;
+    githubLink.href = S.buildGithubNewFileUrl({ repo: REPO, branch: BRANCH, code: c.code, url: u.url, expires });
     expiresNote.hidden = !expDate;
     expiresNote.textContent = expDate ? `Vence el ${dateFmt.format(expDate)}.` : '';
     copyBtn.textContent = 'Copiar';
     result.hidden = false;
     result.querySelector('.result-label').focus();
-    saveRecent({ code: c.code, url: u.url, expires: expDate ? expDate.getTime() : null });
+    saveRecent({ code: c.code, url: u.url, expires: expDate ? expDate.getTime() : null, saved });
+    if (saved && currentMode() !== 'custom') code.value = MODES[currentMode()].make();
   });
 
   copyBtn.addEventListener('click', async () => {
     copyBtn.textContent = (await copyText(shortUrl.textContent)) ? '¡Copiado!' : 'No se pudo copiar';
   });
 
+  renderGhBar();
   applyMode();
   loadPublished();
 })();

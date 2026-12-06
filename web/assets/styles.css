@@ -167,6 +167,24 @@ select { appearance: none; cursor: pointer; padding-right: 2.5rem;
 .btn-ghost { background: transparent; color: var(--text); border-color: var(--border); padding: 0.7rem; }
 .btn[hidden] { display: none; }
 
+/* Conexión con GitHub */
+.gh-bar {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  margin: 0 0 1.25rem; padding: 0.6rem 0.75rem 0.6rem 0.9rem;
+  background: var(--accent-bg); border-radius: 12px; font-size: 0.9rem; color: var(--muted);
+}
+.gh-bar #gh-status { flex: 1 1 12rem; }
+.gh-dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--muted); flex: none; }
+.gh-dot.is-on { background: #1f9d55; box-shadow: 0 0 0 3px rgb(31 157 85 / 20%); }
+.result-ok { font-weight: 700; color: #1f9d55; margin: 0.75rem 0; }
+.token-steps { padding-left: 1.25rem; margin: 0 0 1rem; color: var(--muted); }
+.token-steps li { margin-bottom: 0.35rem; }
+input[type="password"] {
+  width: 100%; min-height: 48px; padding: 0.7rem 0.9rem; font: inherit; color: var(--text);
+  background: var(--bg); border: 1.5px solid var(--border); border-radius: 10px;
+}
+#result-direct[hidden], #result-manual[hidden] { display: none; }
+
 /* Resultado */
 .result { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
 .result-label { font-weight: 600; margin: 0 0 0.5rem; }
