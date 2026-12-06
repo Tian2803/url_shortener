@@ -26,17 +26,6 @@ links/239087.url ──►  generador (Rust)  ──►  _site/239087/index.html
    - publica `_site/` en GitHub Pages.
 3. Si un enlace no es válido (protocolo distinto de http/https, código reservado o mal formado, duplicado), el build falla y no se publica nada.
 
-### Código de acceso
-
-El sitio es público y cualquiera puede usar los enlaces cortos, pero el formulario para **crear** enlaces pide un código de acceso.
-
-- El código se guarda como secreto `ACCESS_CODE` en **Settings → Secrets and variables → Actions → New repository secret**. Nunca está en el repositorio.
-- En cada build, la Action calcula un hash PBKDF2-SHA256 (600.000 iteraciones, sal aleatoria) y solo publica ese hash. El navegador compara el código escrito contra el hash.
-- Si falta el secreto, el build falla y no se publica un sitio sin protección.
-- Para cambiar el código, actualiza el secreto y vuelve a ejecutar la Action.
-
-El código solo oculta el formulario. La protección real es que **guardar un enlace exige permiso de escritura en el repositorio**: aunque alguien adivinara el código, no podría crear enlaces sin ser colaborador. Las visitas a los enlaces no ejecutan ninguna Action.
-
 ### Crear un enlace
 
 **Desde la página:** pega la URL, elige el tipo de código y pulsa *Acortar enlace*. La página comprueba que el código esté libre y abre GitHub con el archivo `links/<código>.url` ya relleno. Pulsa **Commit changes** y en más o menos un minuto el enlace queda activo. Necesitas permiso de escritura en el repositorio.

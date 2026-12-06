@@ -42,10 +42,6 @@ struct Config {
     base_url: String,
     repo: String,
     branch: String,
-    /// Hash PBKDF2 del código de acceso (vacío = formulario sin bloqueo).
-    access_hash: String,
-    access_salt: String,
-    access_iter: String,
 }
 
 #[derive(Debug, PartialEq)]
@@ -235,9 +231,6 @@ fn render_template(text: &str, cfg: &Config, base_path: &str) -> String {
         .replace("{{BASE_PATH}}", base_path)
         .replace("{{REPO}}", &cfg.repo)
         .replace("{{BRANCH}}", &cfg.branch)
-        .replace("{{ACCESS_HASH}}", &cfg.access_hash)
-        .replace("{{ACCESS_SALT}}", &cfg.access_salt)
-        .replace("{{ACCESS_ITER}}", &cfg.access_iter)
 }
 
 fn copy_web(src: &Path, dst: &Path, cfg: &Config, base_path: &str) -> std::io::Result<usize> {
@@ -272,9 +265,6 @@ fn parse_args() -> Result<Config, String> {
             .unwrap_or_else(|_| "https://tian2803.github.io/url_shortener/".into()),
         repo: std::env::var("GITHUB_REPOSITORY").unwrap_or_else(|_| "Tian2803/url_shortener".into()),
         branch: std::env::var("LINKS_BRANCH").unwrap_or_else(|_| "main".into()),
-        access_hash: std::env::var("ACCESS_HASH").unwrap_or_default(),
-        access_salt: std::env::var("ACCESS_SALT").unwrap_or_default(),
-        access_iter: std::env::var("ACCESS_ITER").unwrap_or_else(|_| "600000".into()),
     };
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
@@ -293,10 +283,6 @@ fn parse_args() -> Result<Config, String> {
             }
             other => return Err(format!("opción desconocida: {other}")),
         }
-    }
-    let hex = |v: &str| v.chars().all(|c| c.is_ascii_hexdigit());
-    if !hex(&cfg.access_hash) || !hex(&cfg.access_salt) || !cfg.access_iter.chars().all(|c| c.is_ascii_digit()) {
-        return Err("ACCESS_HASH/ACCESS_SALT deben ser hexadecimales y ACCESS_ITER un número".into());
     }
     if !cfg.base_url.ends_with('/') {
         cfg.base_url.push('/');
@@ -345,12 +331,11 @@ fn run() -> Result<(), String> {
     fs::write(cfg.out.join(".nojekyll"), "").map_err(|e| e.to_string())?;
 
     println!(
-        "Sitio generado en {}: {} archivos estáticos y {} enlaces (base {}, código de acceso: {}).",
+        "Sitio generado en {}: {} archivos estáticos y {} enlaces (base {}).",
         cfg.out.display(),
         files,
         links.len(),
-        cfg.base_url,
-        if cfg.access_hash.is_empty() { "no" } else { "sí" }
+        cfg.base_url
     );
     Ok(())
 }

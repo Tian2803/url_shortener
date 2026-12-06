@@ -49,23 +49,6 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('generator/Cargo.toml', 'generator/Cargo.lock', 'generator/src/**') }}
           restore-keys: cargo-${{ runner.os }}-
 
-      - name: Hash del código de acceso
-        if: github.event_name != 'pull_request'
-        env:
-          ACCESS_CODE: ${{ secrets.ACCESS_CODE }}
-        run: |
-          if [ -z "$ACCESS_CODE" ]; then
-            echo "::error::Falta el secreto ACCESS_CODE (Settings → Secrets and variables → Actions). No se publica sin código de acceso."
-            exit 1
-          fi
-          python3 - <<'PY' >> "$GITHUB_ENV"
-          import hashlib, os, secrets
-          salt = secrets.token_hex(16)
-          iters = 600000
-          h = hashlib.pbkdf2_hmac('sha256', os.environ['ACCESS_CODE'].encode(), salt.encode(), iters).hex()
-          print(f"ACCESS_SALT={salt}\nACCESS_HASH={h}\nACCESS_ITER={iters}")
-          PY
-
       # Perfil debug: compila una sola vez para las pruebas y el generador (más rápido que --release).
       - name: Pruebas del generador
         run: cargo test --manifest-path generator/Cargo.toml

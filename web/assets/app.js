@@ -180,60 +180,6 @@
     copyBtn.textContent = (await copyText(shortUrl.textContent)) ? '¡Copiado!' : 'No se pudo copiar';
   });
 
-  // ---- Código de acceso -------------------------------------------------
-  // El hash PBKDF2 lo genera la Action a partir del secreto ACCESS_CODE; el código
-  // nunca está en el repositorio. Esto oculta el formulario: la protección real
-  // es que guardar un enlace exige permiso de escritura en GitHub.
-  const ACCESS = document.body.dataset;
-  const UNLOCK_KEY = 'shortener:unlocked';
-  const gate = $('gate');
-
-  async function deriveHex(codeText) {
-    const enc = new TextEncoder();
-    const key = await crypto.subtle.importKey('raw', enc.encode(codeText), 'PBKDF2', false, ['deriveBits']);
-    const bits = await crypto.subtle.deriveBits(
-      { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(ACCESS.accessSalt), iterations: Number(ACCESS.accessIter) },
-      key, 256);
-    return Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  function unlock() {
-    gate.hidden = true;
-    form.hidden = false;
-    applyMode();
-    renderRecent();
-  }
-
-  function isUnlocked() {
-    if (!ACCESS.accessHash) return true; // sin código configurado (desarrollo local)
-    try { return sessionStorage.getItem(UNLOCK_KEY) === ACCESS.accessHash; } catch (e) { return false; }
-  }
-
-  gate.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const input = $('access-code');
-    const btn = $('gate-submit');
-    if (!input.value) { showError(input, $('access-error'), 'Escribe el código de acceso.'); return; }
-    btn.disabled = true;
-    btn.textContent = 'Verificando…';
-    let ok = false;
-    try { ok = (await deriveHex(input.value)) === ACCESS.accessHash; } catch (err) { ok = false; }
-    btn.disabled = false;
-    btn.textContent = 'Entrar';
-    if (!ok) {
-      showError(input, $('access-error'), 'Código incorrecto.');
-      input.select();
-      return;
-    }
-    try { sessionStorage.setItem(UNLOCK_KEY, ACCESS.accessHash); } catch (err) { /* sin almacenamiento */ }
-    input.value = '';
-    unlock();
-    target.focus();
-  });
-
-  if (isUnlocked()) {
-    unlock();
-  } else {
-    gate.hidden = false;
-  }
+  applyMode();
+  renderRecent();
 })();
