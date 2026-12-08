@@ -1,0 +1,25 @@
+name: Publicar enlaces
+
+# Cada vez que se crea, cambia o borra un enlace en esta rama, se vuelve a
+# publicar el sitio con el workflow de main. Así main no recibe commits de enlaces.
+on:
+  push:
+    branches: [enlaces]
+    paths: ['links/**']
+
+permissions:
+  actions: write
+
+concurrency:
+  group: publicar-enlaces
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Lanzar la publicación en main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main
