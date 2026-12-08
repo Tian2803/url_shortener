@@ -1,28 +1,31 @@
 name: Publicar en GitHub Pages
 
+# El código vive en main y los enlaces en la rama `enlaces` (links/*.url).
+# Así crear o borrar enlaces no agrega commits a main.
 on:
   push:
     branches: [main]  # rama de producción que publica el sitio
-    paths:                 # editar solo el README no gasta una ejecución
+    paths:            # editar solo el README no gasta una ejecución
       - 'web/**'
-      - 'links/**'
       - 'generator/**'
       - '.github/workflows/pages.yml'
   pull_request:
     branches: [main, dev-sebas]
     paths:
       - 'web/**'
-      - 'links/**'
       - 'generator/**'
       - '.github/workflows/pages.yml'
-  workflow_dispatch:
+  workflow_dispatch:      # lo lanza la rama `enlaces` cada vez que cambia un enlace
   schedule:
-    - cron: '17 * * * *'   # cada hora: borra los enlaces vencidos (corre sobre main)
+    - cron: '17 * * * *'  # cada hora: borra los enlaces vencidos
 
 permissions:
   contents: read
 
-# Si llegan varios commits seguidos, solo se completa el último.
+env:
+  LINKS_BRANCH: enlaces
+
+# Si llegan varios cambios seguidos, solo se completa el último.
 concurrency:
   group: pages-${{ github.event_name == 'schedule' && 'limpieza' || github.ref }}
   cancel-in-progress: true
@@ -32,11 +35,18 @@ jobs:
     runs-on: ubuntu-latest   # runner estándar: gratis en repositorios públicos
     timeout-minutes: 10
     permissions:
-      contents: write        # para que la limpieza pueda borrar archivos vencidos
+      contents: write        # la limpieza borra archivos vencidos en la rama `enlaces`
     outputs:
       pages: ${{ steps.pages.outcome }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Código (main)
+        uses: actions/checkout@v4
+
+      - name: Enlaces (rama enlaces)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.LINKS_BRANCH }}
+          path: _enlaces
 
       - name: Caché de Cargo
         uses: actions/cache@v4
@@ -51,14 +61,15 @@ jobs:
         id: prune
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
-          cargo run -q --manifest-path generator/Cargo.toml -- --prune-only
+          cargo run -q --manifest-path generator/Cargo.toml -- --links _enlaces/links --prune-only
+          cd _enlaces
           if [ -n "$(git status --porcelain links)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -A links
             git commit -q -m "Borrar enlaces vencidos"
-            git pull -q --rebase origin "${GITHUB_REF_NAME}"
-            git push -q origin "HEAD:${GITHUB_REF_NAME}"
+            git pull -q --rebase origin "$LINKS_BRANCH"
+            git push -q origin "HEAD:$LINKS_BRANCH"
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -80,8 +91,7 @@ jobs:
         if: github.event_name != 'schedule' || steps.prune.outputs.changed == 'true'
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url || 'https://tian2803.github.io/url_shortener' }}
-          LINKS_BRANCH: ${{ github.head_ref || github.ref_name }}
-        run: cargo run --manifest-path generator/Cargo.toml -- --out _site
+        run: cargo run --manifest-path generator/Cargo.toml -- --links _enlaces/links --out _site
 
       - name: Subir artefacto
         if: github.event_name != 'pull_request' && steps.pages.outcome == 'success'

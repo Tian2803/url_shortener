@@ -330,6 +330,10 @@ fn load_links(dir: &Path, site_host: &str) -> Result<BTreeMap<String, Link>, Vec
     let mut errors = Vec::new();
     let mut seen_lower: HashMap<String, String> = HashMap::new();
 
+    // Git no guarda carpetas vacías: si no hay enlaces, la carpeta no existe.
+    if !dir.exists() {
+        return Ok(links);
+    }
     let entries = match fs::read_dir(dir) {
         Ok(e) => e,
         Err(e) => return Err(vec![format!("{}: {e}", dir.display())]),
@@ -415,7 +419,7 @@ fn parse_args() -> Result<Config, String> {
         base_url: std::env::var("BASE_URL")
             .unwrap_or_else(|_| "https://tian2803.github.io/url_shortener/".into()),
         repo: std::env::var("GITHUB_REPOSITORY").unwrap_or_else(|_| "Tian2803/url_shortener".into()),
-        branch: std::env::var("LINKS_BRANCH").unwrap_or_else(|_| "main".into()),
+        branch: std::env::var("LINKS_BRANCH").unwrap_or_else(|_| "enlaces".into()),
         prune_only: false,
     };
     let mut args = std::env::args().skip(1);
@@ -601,6 +605,12 @@ mod tests {
         assert!(html.contains("&quot;&lt;/script&gt;&lt;x&gt;&amp;y"));
         assert!(html.contains("\\u003c/script\\u003e"));
         assert!(html.contains("noindex"));
+    }
+
+    #[test]
+    fn missing_links_dir_is_empty() {
+        let links = load_links(Path::new("/no/existe/links"), "").unwrap();
+        assert!(links.is_empty());
     }
 
     #[test]

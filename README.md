@@ -15,12 +15,13 @@ URL del sitio: `https://tian2803.github.io/url_shortener/`
 GitHub Pages solo sirve archivos estáticos, así que no hay servidor ni base de datos:
 
 ```
+rama enlaces                main
 links/239087.url ──►  generador (Rust)  ──►  _site/239087/index.html  ──►  GitHub Pages
  (URL de destino)     valida y genera       (redirección instantánea)
 ```
 
-1. Cada enlace es un archivo `links/<código>.url` que contiene una sola línea: la URL de destino.
-2. En cada push a `main`, la Action [`pages.yml`](.github/workflows/pages.yml) hace tres cosas:
+1. Cada enlace es un archivo `links/<código>.url` que contiene la URL de destino. Los enlaces viven en la rama **`enlaces`**, separados del código, así que crear o borrar enlaces **no agrega commits a `main`**.
+2. Cuando cambia un enlace, el workflow `publicar.yml` de la rama `enlaces` lanza la publicación. También se publica en cada push de código a `main`. La Action [`pages.yml`](.github/workflows/pages.yml) toma el código de `main` y los enlaces de `enlaces` y hace tres cosas:
    - corre las pruebas;
    - compila y ejecuta el generador, que valida **todos** los enlaces y crea una página de redirección por código;
    - publica `_site/` en GitHub Pages.
@@ -51,6 +52,7 @@ GitHub Pages tarda alrededor de un minuto en publicar cada cambio. Mientras tant
 **A mano:**
 
 ```bash
+git switch enlaces
 echo "https://ejemplo.com/pagina" > links/mi-evento.url
 git add links/mi-evento.url && git commit -m "Agregar enlace /mi-evento" && git push
 ```
@@ -61,7 +63,7 @@ Para cambiar el destino, edita el archivo. Para borrar el enlace, elimina el arc
 
 La sección **Tus enlaces** muestra todos los enlaces publicados, con el destino, el vencimiento, un buscador y botones para **Copiar** y **Borrar**.
 
-- La lista sale de `links.json`, que el generador crea en cada build con los enlaces activos. Es pública, igual que la carpeta `links/` del repositorio.
+- La lista sale de `links.json`, que el generador crea en cada build con los enlaces activos. Es pública, igual que la rama `enlaces` del repositorio.
 - Los enlaces que creaste en este dispositivo y todavía no aparecen publicados salen como *Pendiente de guardar o publicar*.
 - **Borrar** abre un modal de confirmación. Con GitHub conectado, el archivo se borra en ese momento. Sin conectar, se abre GitHub con el borrado listo para confirmar con **Commit changes**. La página publicada del enlace desaparece en el siguiente despliegue, en un minuto aproximadamente.
 
@@ -82,7 +84,7 @@ expira=2026-12-13T20:00:00Z
 ## Consumo de GitHub Actions
 
 - En repositorios **públicos**, los runners estándar (`ubuntu-latest`) son gratis y no consumen minutos. En privados se descuentan de la cuota del plan.
-- El workflow solo corre cuando cambian `web/`, `links/`, `generator/` o el propio workflow. Editar el README no lo dispara.
+- En `main`, el workflow solo corre cuando cambian `web/`, `generator/` o el propio workflow. Editar el README no lo dispara. Cada cambio en un enlace dispara una sola publicación.
 - `concurrency` cancela la ejecución anterior si llegan varios commits seguidos.
 - Usa caché de Cargo y compila una sola vez en modo debug, así una ejecución tarda menos de un minuto.
 - Tiene `timeout-minutes` (10 y 5) para que una ejecución trabada no siga corriendo.
@@ -98,7 +100,6 @@ web/                 Página (HTML, CSS y JS sin frameworks ni dependencias)
   404.html           Página de "enlace no encontrado"
   assets/            core.js (lógica), app.js (interfaz), styles.css, íconos
   manifest.webmanifest, robots.txt, sitemap.xml
-links/               Un archivo .url por enlace corto
 generator/           Generador en Rust (solo biblioteca estándar)
 .github/workflows/   Build y deploy a GitHub Pages
 ```
@@ -127,7 +128,7 @@ La página sigue la [Guía de optimización en buscadores de Google](https://dev
 
 > GitHub Pages en repositorios **privados** requiere GitHub Pro, Team o Enterprise. Con una cuenta gratuita, el repositorio tiene que ser público. Aun en un repo privado, el sitio publicado es público.
 
-La rama que publica se define en `branches:` dentro de `.github/workflows/pages.yml`. El formulario guarda los enlaces nuevos en esa misma rama.
+La rama que publica el código se define en `branches:` dentro de `.github/workflows/pages.yml`. Los enlaces siempre se guardan en la rama `enlaces` (variable `LINKS_BRANCH`).
 
 ## Desarrollo local
 
@@ -137,7 +138,8 @@ Requisitos: Rust (stable) y Python 3 para servir los archivos.
 cargo test --manifest-path generator/Cargo.toml
 
 # Generar y servir en http://localhost:8000/url_shortener/
-cargo run --release --manifest-path generator/Cargo.toml -- \
+git worktree add ../enlaces enlaces   # los enlaces, en otra carpeta
+cargo run --release --manifest-path generator/Cargo.toml -- --links ../enlaces/links \
   --out /tmp/srv/url_shortener --base-url http://localhost:8000/url_shortener/
 python3 -m http.server 8000 -d /tmp/srv
 ```
@@ -146,5 +148,6 @@ Opciones del generador: `--web`, `--links`, `--out`, `--base-url`, `--repo`, `--
 
 ## Ramas
 
-- `main`: producción. Desde aquí se publica GitHub Pages y se guardan los enlaces.
+- `main`: producción. Solo código; desde aquí se publica GitHub Pages.
+- `enlaces`: los enlaces cortos (`links/*.url`). La página la edita directamente, sin tocar `main`.
 - `dev-sebas`: desarrollo. Los cambios se prueban aquí y luego se pasan a `main`.
